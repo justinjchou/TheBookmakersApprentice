@@ -880,7 +880,6 @@ void EditBox_Insert(EditBox *edit, const char *text)
 
 bool EditBox_HandleEvent(EditBox *edit, SDL_Event *event)
 {
-    char input[100] = "";
     if (!edit || !event) {
         return false;
     }
@@ -981,8 +980,10 @@ bool EditBox_HandleEvent(EditBox *edit, SDL_Event *event)
             break;
 
         case SDLK_RETURN:
+            /*
             strncpy(input, edit->text->text, sizeof(input) - 1);
             input[sizeof(input) - 1] = '\0';
+            */
             EditBox_Insert(edit, "\n");
             break;
 
@@ -1047,7 +1048,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     }
 
     // Open the font
-    font = TTF_OpenFont("../fonts/PressStart2P-Regular.ttf", 14.0);
+    font = TTF_OpenFont("../fonts/DotGothic16-Regular.ttf", 18.0);
     if (!font) {
         SDL_Log("Couldn't open font: %s\n", SDL_GetError());
         return SDL_APP_FAILURE;
@@ -1067,7 +1068,17 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
     if (event->type == SDL_EVENT_QUIT)
         return SDL_APP_SUCCESS;
 
+    EditBox *edit = (EditBox *)appstate;
+
     EditBox_HandleEvent((EditBox *)appstate, event);
+
+    if(edit->text->text != NULL) {
+        if (strcmp(edit->text->text,"justin") == 0) {
+            EditBox_SelectAll(edit);
+            SDL_Log("Success!\n");
+            // EditBox_DeleteToEnd(edit);
+        }
+    }
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -1075,6 +1086,8 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 /* This function runs once per frame, and is the heart of the program. */
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
+    // char answer[100] = "justin\0";
+
     // Fill the background
     SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0xFF);
     /* clear the window to the draw color. */
@@ -1086,11 +1099,6 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     SDL_RenderRect(renderer, &edit->rect);
     EditBox_Draw(edit);
 
-    if(edit->text->text != NULL) {
-        if (strcmp(edit->text->text,"日本語") == 0) {
-            SDL_Log("Success!\n");
-        }
-    }
 
     SDL_RenderPresent(renderer);
     
@@ -1106,6 +1114,8 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
     renderer = nullptr;
     SDL_DestroyWindow( window );
     window = nullptr;
+
+    
 
     //Quit SDL subsystems
     TTF_Quit();
