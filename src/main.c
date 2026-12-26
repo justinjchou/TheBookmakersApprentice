@@ -880,6 +880,7 @@ void EditBox_Insert(EditBox *edit, const char *text)
 
 bool EditBox_HandleEvent(EditBox *edit, SDL_Event *event)
 {
+    char input[100] = "";
     if (!edit || !event) {
         return false;
     }
@@ -980,6 +981,8 @@ bool EditBox_HandleEvent(EditBox *edit, SDL_Event *event)
             break;
 
         case SDLK_RETURN:
+            strncpy(input, edit->text->text, sizeof(input) - 1);
+            input[sizeof(input) - 1] = '\0';
             EditBox_Insert(edit, "\n");
             break;
 
@@ -1084,7 +1087,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     EditBox_Draw(edit);
 
     if(edit->text->text != NULL) {
-        if (strcmp(edit->text->text,"justin") == 0) {
+        if (strcmp(edit->text->text,"日本語") == 0) {
             SDL_Log("Success!\n");
         }
     }
