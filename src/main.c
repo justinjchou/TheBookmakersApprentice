@@ -162,7 +162,7 @@ static void DrawCompositionCursor(EditBox *edit)
             rect.y += edit->rect.y;
             rect.w = 1.0f;
 
-            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0xFF);
+            SDL_SetRenderDrawColor(renderer, 0xFF, 0xFF, 0xFF, 0xFF);
             SDL_RenderFillRect(renderer, &rect);
         }
     }
@@ -338,7 +338,7 @@ static void DrawCursor(EditBox *edit)
     }
 
     SDL_Renderer *renderer = edit->renderer;
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0xFF);
+    SDL_SetRenderDrawColor(renderer, 0xFF, 0xFF, 0xFF, 0xFF);
     SDL_RenderFillRect(renderer, &edit->cursor_rect);
 }
 
@@ -1048,7 +1048,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     }
 
     // Open the font
-    font = TTF_OpenFont("../fonts/DotGothic16-Regular.ttf", 18.0);
+    font = TTF_OpenFont("../fonts/DotGothic16-Regular.ttf", 22.0);
     if (!font) {
         SDL_Log("Couldn't open font: %s\n", SDL_GetError());
         return SDL_APP_FAILURE;
@@ -1086,8 +1086,6 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 /* This function runs once per frame, and is the heart of the program. */
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
-    // char answer[100] = "justin\0";
-
     // Fill the background
     SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0xFF);
     /* clear the window to the draw color. */
