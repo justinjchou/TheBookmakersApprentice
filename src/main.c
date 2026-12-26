@@ -8,6 +8,7 @@
 #include <SDL3/SDL_main.h>
 #include <SDL3_ttf/SDL_ttf.h>
 #include "editbox.h"
+#include "string.h"
 
 SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
@@ -1081,6 +1082,13 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderRect(renderer, &edit->rect);
     EditBox_Draw(edit);
+
+    if(edit->text->text != NULL) {
+        if (strcmp(edit->text->text,"justin") == 0) {
+            SDL_Log("Success!\n");
+        }
+    }
+
     SDL_RenderPresent(renderer);
     
     return SDL_APP_CONTINUE;  /* carry on with the program! */
