@@ -9,7 +9,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <SDL3_ttf/SDL_ttf.h>
-#include <bson/bson.h>
+#include <cjson/cJSON.h>
 #include "editbox.h"
 
 SDL_Window *window = NULL;
@@ -22,8 +22,6 @@ const int RECT_XSIZE = WIDTH / 2;
 const int RECT_YSIZE = HEIGHT / 4;
 const int CURSOR_BLINK_INTERVAL_MS = 500;
 
-bson_t b = BSON_INITIALIZER;
-
 SDL_FRect rect = {
     WIDTH - RECT_XSIZE / 2 - (WIDTH / 2),
     HEIGHT - RECT_YSIZE / 2 - (HEIGHT / 6),
@@ -33,49 +31,6 @@ SDL_FRect rect = {
 
 static TTF_Font *font = NULL;
 static TTF_TextEngine *engine = NULL;
-
-bson_t *LoadBSON(const char *filename)
-{
-    FILE *file = fopen(filename, "rb");
-
-    if (!file) {
-        perror("Failed to open BSON file");
-    }
-
-    // Determine file size
-    fseek(file, 0, SEEK_END);
-    long size = ftell(file);
-    rewind(file);
-
-    if (size <= 0) {
-        fclose(file);
-        return NULL;
-    }
-
-    // Allocate buffer
-    uint8_t *buffer = malloc((size_t)size);
-
-    if (!buffer) {
-        fclose(file);
-        return NULL;
-    }
-
-    // Read binary data
-    size_t bytes_read = fread(buffer, 1, (size_t)size, file);
-    fclose(file);
-
-    if (bytes_read != (size_t)size) {
-        free(buffer);
-        return NULL;
-    }
-
-    // Convert binary to data into BSON document
-    bson_t *document = bson_new_from_data(buffer, (size_t)size);
-
-    free(buffer);
-
-    return document;
-}
 
 static void DrawText(EditBox *edit, TTF_Text *text, float x, float y)
 {
@@ -1099,34 +1054,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         SDL_Log("Couldn't open font: %s\n", SDL_GetError());
         return SDL_APP_FAILURE;
     }
-
-    // Initialize the BSON bank (b)
-    bson_init(&b);
-    bson_append_utf8 (&b, "ja", -1, "車", -1);
-    // Get BSON size AFTER appending data
-    uint32_t bson_size = b.len;
-
-    FILE *file = fopen("wordbank.bson", "wb");
     
-    if (file) {
-        fwrite(bson_get_data(&b), 1, bson_size, file);
-        fclose(file);
-    }
-
-    // Load BSON document
-    bson_t *document = LoadBSON("wordbank.bson");
-
-    if (document) {
-        bson_iter_t iter;
-        if (bson_iter_init_find(&iter, document, "ja")) {
-            const char *value = bson_iter_utf8(&iter, NULL);
-            SDL_Log("Japanese :%s", value);
-        }
-        else {
-            SDL_Log("Key 'ja' not found");
-        }
-    }
-
     // Initialize the EditBox
     EditBox *edit = EditBox_Create(window, renderer, engine, font, &rect);
     *appstate = edit;
@@ -1183,9 +1111,7 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
     renderer = nullptr;
     SDL_DestroyWindow( window );
     window = nullptr;
-
-    bson_destroy(&b);
-
+    
     //Quit SDL subsystems
     TTF_Quit();
     SDL_Quit();
