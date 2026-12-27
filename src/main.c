@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <SDL3_ttf/SDL_ttf.h>
+#include <bson/bson.h>
 #include "editbox.h"
 #include "string.h"
 
@@ -1065,6 +1066,9 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
+    bson_t *b;
+    char *j;
+
     if (event->type == SDL_EVENT_QUIT)
         return SDL_APP_SUCCESS;
 
@@ -1077,6 +1081,13 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
             EditBox_SelectAll(edit);
             SDL_Log("Success!\n");
             // EditBox_DeleteToEnd(edit);
+            b = BCON_NEW("hello", BCON_UTF8("bson!"));
+
+            j = bson_as_canonical_extended_json (b, NULL);
+
+            SDL_Log("%s\n", j);
+
+            bson_destroy(b);
         }
     }
 
