@@ -53,18 +53,21 @@ static void DrawText(EditBox *edit, TTF_Text *text, float x, float y)
 
 SDL_AppResult json_wordbank(void)
 {
+    /* Open the JSON file in binary mode so its bytes are read unchanged. */
     FILE *file = fopen("wordbank.json", "rb");
     if (file == NULL) {
         SDL_Log("Cannot open wordbank.json");
         return SDL_APP_FAILURE;
     }
 
+    /* Move to the end of the file so ftell() can report its size. */
     if (fseek(file, 0, SEEK_END) != 0) {
         SDL_Log("Could not seek in wordbank.json");
         fclose(file);
         return SDL_APP_FAILURE;
     }
 
+    /* Get the file size, then move back to the start before reading. */
     long length = ftell(file);
     if (length < 0 || fseek(file, 0, SEEK_SET) != 0) {
         SDL_Log("Could not determine file length or return to file start");
@@ -72,6 +75,7 @@ SDL_AppResult json_wordbank(void)
         return SDL_APP_FAILURE;
     }
 
+    /* Allocate space for the file contents plus a string-ending '\0'. */
     char *text = malloc((size_t)length + 1);
     if (text == NULL) {
         SDL_Log("Could not allocate memory for wordbank.json");
@@ -79,25 +83,32 @@ SDL_AppResult json_wordbank(void)
         return SDL_APP_FAILURE;
     }
 
+    /* Read the whole file into memory, then close the file. */
     size_t bytes_read = fread(text, 1, (size_t)length, file);
     fclose(file);
 
+    /* Check that the entire file was read successfully. */
     if (bytes_read != (size_t)length) {
         SDL_Log("Could not read the whole file");
         free(text);
         return SDL_APP_FAILURE;
     }
+
+    /* End the text with '\0' so cJSON can parse it as a C string. */
     text[bytes_read] = '\0';
 
+    /* Convert the JSON text into a cJSON structure, then free the text buffer. */
     cJSON *root = cJSON_Parse(text);
     free(text);
 
+    /* Stop if the file contents are not valid JSON. */
     if (root == NULL) {
         const char *error = cJSON_GetErrorPtr();
         SDL_Log("Invalid JSON: %s", error ? error : "parse error");
         return SDL_APP_FAILURE;
     }
 
+    /* Find the top-level "languages" value and check that it is an array. */
     const cJSON *languages =
         cJSON_GetObjectItemCaseSensitive(root, "languages");
 
@@ -107,6 +118,7 @@ SDL_AppResult json_wordbank(void)
         return SDL_APP_FAILURE;
     }
 
+    /* Go through each entry in the languages array. */
     const cJSON *language;
     cJSON_ArrayForEach(language, languages) {
         const cJSON *name =
@@ -114,12 +126,15 @@ SDL_AppResult json_wordbank(void)
         const cJSON *words =
             cJSON_GetObjectItemCaseSensitive(language, "words");
 
+        /* Skip entries that don't have the expected fields and types. */
         if (!cJSON_IsString(name) || !cJSON_IsObject(words)) {
             continue;
         }
 
+        /* Print the language name. */
         SDL_Log("%s:", name->valuestring);
 
+        /* Print each word key and its translated value. */
         const cJSON *word;
         cJSON_ArrayForEach(word, words) {
             if (cJSON_IsString(word)) {
@@ -128,6 +143,7 @@ SDL_AppResult json_wordbank(void)
         }
     }
 
+    /* Free the cJSON structure and report success. */
     cJSON_Delete(root);
     return SDL_APP_SUCCESS;
 }
@@ -1106,6 +1122,7 @@ bool EditBox_HandleEvent(EditBox *edit, SDL_Event *event)
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
+    renderer = SDL_CreateRenderer(window, NULL);
     // Initialize SDL
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
@@ -1116,6 +1133,10 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     if (!SDL_CreateWindowAndRenderer("The Bookmaker's Apprentice", WIDTH, HEIGHT, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
         SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
         return SDL_APP_FAILURE;
+    }
+
+    if (!SDL_SetRenderVSync(renderer, 60)) {
+        SDL_Log("Failed to enable VSync: %s", SDL_GetError());
     }
 
     SDL_SetRenderLogicalPresentation(renderer, WIDTH, HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
