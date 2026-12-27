@@ -46,6 +46,92 @@ static void DrawText(EditBox *edit, TTF_Text *text, float x, float y)
     TTF_DrawRendererText(text, x, y);
 }
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <cjson/cJSON.h>
+#include <SDL3/SDL.h>
+
+SDL_AppResult json_wordbank(void)
+{
+    FILE *file = fopen("wordbank.json", "rb");
+    if (file == NULL) {
+        SDL_Log("Cannot open wordbank.json");
+        return SDL_APP_FAILURE;
+    }
+
+    if (fseek(file, 0, SEEK_END) != 0) {
+        SDL_Log("Could not seek in wordbank.json");
+        fclose(file);
+        return SDL_APP_FAILURE;
+    }
+
+    long length = ftell(file);
+    if (length < 0 || fseek(file, 0, SEEK_SET) != 0) {
+        SDL_Log("Could not determine file length or return to file start");
+        fclose(file);
+        return SDL_APP_FAILURE;
+    }
+
+    char *text = malloc((size_t)length + 1);
+    if (text == NULL) {
+        SDL_Log("Could not allocate memory for wordbank.json");
+        fclose(file);
+        return SDL_APP_FAILURE;
+    }
+
+    size_t bytes_read = fread(text, 1, (size_t)length, file);
+    fclose(file);
+
+    if (bytes_read != (size_t)length) {
+        SDL_Log("Could not read the whole file");
+        free(text);
+        return SDL_APP_FAILURE;
+    }
+    text[bytes_read] = '\0';
+
+    cJSON *root = cJSON_Parse(text);
+    free(text);
+
+    if (root == NULL) {
+        const char *error = cJSON_GetErrorPtr();
+        SDL_Log("Invalid JSON: %s", error ? error : "parse error");
+        return SDL_APP_FAILURE;
+    }
+
+    const cJSON *languages =
+        cJSON_GetObjectItemCaseSensitive(root, "languages");
+
+    if (!cJSON_IsArray(languages)) {
+        SDL_Log("\"languages\" must be an array");
+        cJSON_Delete(root);
+        return SDL_APP_FAILURE;
+    }
+
+    const cJSON *language;
+    cJSON_ArrayForEach(language, languages) {
+        const cJSON *name =
+            cJSON_GetObjectItemCaseSensitive(language, "name");
+        const cJSON *words =
+            cJSON_GetObjectItemCaseSensitive(language, "words");
+
+        if (!cJSON_IsString(name) || !cJSON_IsObject(words)) {
+            continue;
+        }
+
+        SDL_Log("%s:", name->valuestring);
+
+        const cJSON *word;
+        cJSON_ArrayForEach(word, words) {
+            if (cJSON_IsString(word)) {
+                SDL_Log("  %s: %s", word->string, word->valuestring);
+            }
+        }
+    }
+
+    cJSON_Delete(root);
+    return SDL_APP_SUCCESS;
+}
+
 static bool GetHighlightExtents(EditBox *edit, int *marker, int *length)
 {
     if (edit->highlight1 >= 0 && edit->highlight2 >= 0) {
@@ -1060,6 +1146,8 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     *appstate = edit;
     EditBox_SetFocus(edit, true);
     TTF_SetTextColor(edit->text, 255, 255, 255, 255);
+
+    json_wordbank();
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }

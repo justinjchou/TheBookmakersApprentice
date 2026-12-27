@@ -1,0 +1,88 @@
+{
+  "languages": [
+    {
+      "name": "Dutch",
+      "code": "nl",
+      "words": {
+        "hello": "hallo",
+        "goodbye": "tot ziens",
+        "please": "alsjeblieft",
+        "thank_you": "dank je",
+        "yes": "ja",
+        "no": "nee"
+      }
+    },
+    {
+      "name": "Japanese",
+      "code": "ja",
+      "words": {
+        "hello": "こんにちは",
+        "goodbye": "さようなら",
+        "please": "お願いします",
+        "thank_you": "ありがとう",
+        "yes": "はい",
+        "no": "いいえ"
+      }
+    },
+    {
+      "name": "Korean",
+      "code": "ko",
+      "words": {
+        "hello": "안녕하세요",
+        "goodbye": "안녕히 가세요",
+        "please": "부탁합니다",
+        "thank_you": "감사합니다",
+        "yes": "네",
+        "no": "아니요"
+      }
+    },
+    {
+      "name": "Russian",
+      "code": "ru",
+      "words": {
+        "hello": "Здравствуйте",
+        "goodbye": "До свидания",
+        "please": "Пожалуйста",
+        "thank_you": "Спасибо",
+        "yes": "Да",
+        "no": "Нет"
+      }
+    },
+    {
+      "name": "French",
+      "code": "fr",
+      "words": {
+        "hello": "bonjour",
+        "goodbye": "au revoir",
+        "please": "s'il vous plaît",
+        "thank_you": "merci",
+        "yes": "oui",
+        "no": "non"
+      }
+    },
+    {
+      "name": "Arabic",
+      "code": "ar",
+      "words": {
+        "hello": "مرحبًا",
+        "goodbye": "مع السلامة",
+        "please": "من فضلك",
+        "thank_you": "شكرًا",
+        "yes": "نعم",
+        "no": "لا"
+      }
+    },
+    {
+      "name": "Chinese (Traditional)",
+      "code": "zh-Hant",
+      "words": {
+        "hello": "你好",
+        "goodbye": "再見",
+        "please": "請",
+        "thank_you": "謝謝",
+        "yes": "是",
+        "no": "不是"
+      }
+    }
+  ]
+}
