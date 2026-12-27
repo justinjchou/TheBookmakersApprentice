@@ -4,12 +4,13 @@
  * This is where our core game play logic resides.
 */
 #define SDL_MAIN_USE_CALLBACKS 1  /* use the callbacks instead of main() */
+#include <stdio.h>
+#include "string.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <SDL3_ttf/SDL_ttf.h>
 #include <bson/bson.h>
 #include "editbox.h"
-#include "string.h"
 
 SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
@@ -22,11 +23,7 @@ const int HEIGHT = 960;
 const int RECT_XSIZE = WIDTH / 2;
 const int RECT_YSIZE = HEIGHT / 4;
 
-const bson_t *WORDBANK;
-bson_reader_t *reader;
-bson_error_t error;
-const bson_t *b;
-char *str;
+bson_t b = BSON_INITIALIZER;
 
 SDL_FRect rect = {
     WIDTH - RECT_XSIZE / 2 - (WIDTH / 2),
@@ -1061,23 +1058,23 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         return SDL_APP_FAILURE;
     }
 
+    // Initialize the BSON bank (b)
+    uint32_t bson_size = b.len;
+
+    bson_init(&b);
+    bson_append_utf8 (&b, "ja", -1, "車", -1);
+    FILE *file = fopen("wordbank.bson", "wb");
+    
+    if (file) {
+        fwrite(bson_get_data(&b), 1, bson_size, file);
+        fclose(file);
+    }
+
     // Initialize the EditBox
     EditBox *edit = EditBox_Create(window, renderer, engine, font, &rect);
     *appstate = edit;
     EditBox_SetFocus(edit, true);
     TTF_SetTextColor(edit->text, 255, 255, 255, 255);
-
-    // Initialize the BSON WORDBANK
-    if(!((reader = bson_reader_new_from_file("WORDBANK.bson", &error)))) {
-        SDL_Log("Failed to open file: %s\n", error.message);
-        return SDL_APP_FAILURE;
-    }
-
-    while ((b = bson_reader_read(reader, NULL))) {
-        str = bson_as_canonical_extended_json(b, NULL);
-        SDL_Log("%s\n", str);
-        bson_free(str);
-    }
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -1130,8 +1127,7 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
     SDL_DestroyWindow( window );
     window = nullptr;
 
-    // Destroy bson reader
-    bson_reader_destroy(reader);
+    bson_destroy(&b);
 
     //Quit SDL subsystems
     TTF_Quit();
