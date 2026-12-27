@@ -22,6 +22,12 @@ const int HEIGHT = 960;
 const int RECT_XSIZE = WIDTH / 2;
 const int RECT_YSIZE = HEIGHT / 4;
 
+const bson_t *WORDBANK;
+bson_reader_t *reader;
+bson_error_t error;
+const bson_t *b;
+char *str;
+
 SDL_FRect rect = {
     WIDTH - RECT_XSIZE / 2 - (WIDTH / 2),
     HEIGHT - RECT_YSIZE / 2 - (HEIGHT / 6),
@@ -1055,10 +1061,23 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         return SDL_APP_FAILURE;
     }
 
+    // Initialize the EditBox
     EditBox *edit = EditBox_Create(window, renderer, engine, font, &rect);
     *appstate = edit;
     EditBox_SetFocus(edit, true);
     TTF_SetTextColor(edit->text, 255, 255, 255, 255);
+
+    // Initialize the BSON WORDBANK
+    if(!((reader = bson_reader_new_from_file("WORDBANK.bson", &error)))) {
+        SDL_Log("Failed to open file: %s\n", error.message);
+        return SDL_APP_FAILURE;
+    }
+
+    while ((b = bson_reader_read(reader, NULL))) {
+        str = bson_as_canonical_extended_json(b, NULL);
+        SDL_Log("%s\n", str);
+        bson_free(str);
+    }
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -1066,9 +1085,6 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
-    bson_t *b;
-    char *j;
-
     if (event->type == SDL_EVENT_QUIT)
         return SDL_APP_SUCCESS;
 
@@ -1079,15 +1095,6 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
     if(edit->text->text != NULL) {
         if (strcmp(edit->text->text,"justin") == 0) {
             EditBox_SelectAll(edit);
-            SDL_Log("Success!\n");
-            // EditBox_DeleteToEnd(edit);
-            b = BCON_NEW("hello", BCON_UTF8("bson!"));
-
-            j = bson_as_canonical_extended_json (b, NULL);
-
-            SDL_Log("%s\n", j);
-
-            bson_destroy(b);
         }
     }
 
@@ -1108,7 +1115,6 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     SDL_RenderRect(renderer, &edit->rect);
     EditBox_Draw(edit);
 
-
     SDL_RenderPresent(renderer);
     
     return SDL_APP_CONTINUE;  /* carry on with the program! */
@@ -1124,7 +1130,8 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
     SDL_DestroyWindow( window );
     window = nullptr;
 
-    
+    // Destroy bson reader
+    bson_reader_destroy(reader);
 
     //Quit SDL subsystems
     TTF_Quit();
