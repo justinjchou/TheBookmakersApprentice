@@ -18,6 +18,7 @@ SDL_Renderer *renderer = NULL;
 // Constants
 const int WIDTH = 1280;
 const int HEIGHT = 960;
+const float PADDING = 8;
 const int RECT_XSIZE = WIDTH / 2;
 const int RECT_YSIZE = HEIGHT / 4;
 const int CURSOR_BLINK_INTERVAL_MS = 500;
@@ -1122,7 +1123,6 @@ bool EditBox_HandleEvent(EditBox *edit, SDL_Event *event)
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
-    renderer = SDL_CreateRenderer(window, NULL);
     // Initialize SDL
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
@@ -1161,7 +1161,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         SDL_Log("Couldn't open font: %s\n", SDL_GetError());
         return SDL_APP_FAILURE;
     }
-    
+
     // Initialize the EditBox
     EditBox *edit = EditBox_Create(window, renderer, engine, font, &rect);
     *appstate = edit;
@@ -1180,8 +1180,7 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
         return SDL_APP_SUCCESS;
 
     EditBox *edit = (EditBox *)appstate;
-
-    EditBox_HandleEvent((EditBox *)appstate, event);
+    EditBox_HandleEvent(edit, event);
 
     if(edit->text->text != NULL) {
         if (strcmp(edit->text->text,"justin") == 0) {
@@ -1195,19 +1194,25 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 /* This function runs once per frame, and is the heart of the program. */
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
-    // Fill the background
-    SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0xFF);
-    /* clear the window to the draw color. */
-    SDL_RenderClear(renderer);
-
     EditBox *edit = (EditBox *)appstate;
 
+    /* clear the window to black */
+    SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0xFF);
+    SDL_RenderClear(renderer);
+
+    SDL_FRect border = {
+        edit->rect.x - PADDING,
+        edit->rect.y - PADDING,
+        edit->rect.w + PADDING * 2,
+        edit->rect.h + PADDING * 2
+    };
+
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    SDL_RenderRect(renderer, &edit->rect);
+    SDL_RenderRect(renderer, &border);
     EditBox_Draw(edit);
 
     SDL_RenderPresent(renderer);
-    
+
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
 
