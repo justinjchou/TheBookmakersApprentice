@@ -5,6 +5,7 @@
 */
 #define SDL_MAIN_USE_CALLBACKS 1  /* use the callbacks instead of main() */
 #include <stdio.h>
+#include <stdlib.h>
 #include "string.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -46,11 +47,6 @@ static void DrawText(EditBox *edit, TTF_Text *text, float x, float y)
 
     TTF_DrawRendererText(text, x, y);
 }
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <cjson/cJSON.h>
-#include <SDL3/SDL.h>
 
 SDL_AppResult json_wordbank(void)
 {
