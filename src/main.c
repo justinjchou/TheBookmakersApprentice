@@ -4,6 +4,7 @@
  * This is where our core game play logic resides.
 */
 #define SDL_MAIN_USE_CALLBACKS 1  /* use the callbacks instead of main() */
+#define MAX_WORDS 2000
 #include <stdio.h>
 #include <stdlib.h>
 #include "string.h"
@@ -24,7 +25,9 @@ const int RECT_XSIZE = WIDTH / 2;
 const int RECT_YSIZE = HEIGHT / 4;
 const int CURSOR_BLINK_INTERVAL_MS = 500;
 
-static char target[128];
+static char word_target[MAX_WORDS][128];
+static int word_count = 0;
+static int word_current = 0;
 
 // Font initializers
 static TTF_Font *font = NULL;
@@ -91,15 +94,12 @@ SDL_AppResult json_wordbank(void)
         const cJSON *word;
 
         cJSON_ArrayForEach(word, words) {
-            if (cJSON_IsString(word)) {
-                SDL_Log("%s", word->valuestring);
+            if (cJSON_IsString(word) && word_count < MAX_WORDS) {
+                SDL_strlcpy(word_target[word_count], word->valuestring, sizeof(word_target[0]));
+                ++word_count;
             }
         }
-
-        const cJSON *item = cJSON_GetObjectItemCaseSensitive(words, "hello");
-        if (cJSON_IsString(item)) {
-            SDL_strlcpy(target, item->valuestring, sizeof(target));
-        }
+        break; // Found Japanese, stop looking
     }
 
     cJSON_Delete(root);
@@ -1129,7 +1129,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         return SDL_APP_FAILURE;
     }
 
-    prompt = TTF_CreateText(engine, font, target, 0);
+    prompt = TTF_CreateText(engine, font, word_target[0], 0);
     if (!prompt) {
         SDL_Log("Couldn't create prompt: %s", SDL_GetError());
         return SDL_APP_FAILURE;
@@ -1147,16 +1147,24 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
     EditBox *edit = (EditBox *)appstate;
 
     if (event->type == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_RETURN) {
-        if (edit->text->text && SDL_strcmp(edit->text->text, target) == 0) {
+        if (word_current < word_count && edit->text->text &&
+            SDL_strcmp(edit->text->text, word_target[word_current]) == 0) {
             SDL_Log("Correct!");
-            EditBox_SelectAll(edit);
-        }
-        else {
+            word_current++;
+
+            if (word_current < word_count) {
+                TTF_SetTextString(prompt, word_target[word_current], 0);
+            } else {
+                TTF_SetTextString(prompt, "All done!", 0);
+            }
+
+            EditBox_SelectAll(edit);  /* typing now replaces the old answer */
+        } else {
             SDL_Log("Try again");
         }
         return SDL_APP_CONTINUE;
     }
-
+    
     EditBox_HandleEvent(edit, event);
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -1191,6 +1199,9 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 /* This function runs once at shutdown. */
 void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
+    TTF_DestroyText(prompt);
+    TTF_DestroyRendererTextEngine(engine);
+    TTF_CloseFont(font);
     EditBox_Destroy((EditBox *)appstate);
     //Destroy window
     SDL_DestroyRenderer( renderer );
