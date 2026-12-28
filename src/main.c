@@ -24,15 +24,19 @@ const int RECT_XSIZE = WIDTH / 2;
 const int RECT_YSIZE = HEIGHT / 4;
 const int CURSOR_BLINK_INTERVAL_MS = 500;
 
+static char target[128];
+
+// Font initializers
+static TTF_Font *font = NULL;
+static TTF_TextEngine *engine = NULL;
+TTF_Text *prompt = NULL;
+
 SDL_FRect rect = {
     WIDTH - RECT_XSIZE / 2 - (WIDTH / 2),
     HEIGHT - RECT_YSIZE / 2 - (HEIGHT / 6),
     RECT_XSIZE,
     RECT_YSIZE
 };
-
-static TTF_Font *font = NULL;
-static TTF_TextEngine *engine = NULL;
 
 static void DrawText(EditBox *edit, TTF_Text *text, float x, float y)
 {
@@ -50,64 +54,24 @@ static void DrawText(EditBox *edit, TTF_Text *text, float x, float y)
 
 SDL_AppResult json_wordbank(void)
 {
-    /* Open the JSON file in binary mode so its bytes are read unchanged. */
-    FILE *file = fopen("wordbank.json", "rb");
-    if (file == NULL) {
-        SDL_Log("Cannot open wordbank.json");
+    // Read the whole file into a null-terminated buffer.
+    char *text = SDL_LoadFile("wordbank.json", NULL);
+    if (text == NULL)
+    {
+        SDL_Log("Cannot load wordbank.json: %s\n", SDL_GetError());
         return SDL_APP_FAILURE;
     }
 
-    /* Move to the end of the file so ftell() can report its size. */
-    if (fseek(file, 0, SEEK_END) != 0) {
-        SDL_Log("Could not seek in wordbank.json");
-        fclose(file);
-        return SDL_APP_FAILURE;
-    }
-
-    /* Get the file size, then move back to the start before reading. */
-    long length = ftell(file);
-    if (length < 0 || fseek(file, 0, SEEK_SET) != 0) {
-        SDL_Log("Could not determine file length or return to file start");
-        fclose(file);
-        return SDL_APP_FAILURE;
-    }
-
-    /* Allocate space for the file contents plus a string-ending '\0'. */
-    char *text = malloc((size_t)length + 1);
-    if (text == NULL) {
-        SDL_Log("Could not allocate memory for wordbank.json");
-        fclose(file);
-        return SDL_APP_FAILURE;
-    }
-
-    /* Read the whole file into memory, then close the file. */
-    size_t bytes_read = fread(text, 1, (size_t)length, file);
-    fclose(file);
-
-    /* Check that the entire file was read successfully. */
-    if (bytes_read != (size_t)length) {
-        SDL_Log("Could not read the whole file");
-        free(text);
-        return SDL_APP_FAILURE;
-    }
-
-    /* End the text with '\0' so cJSON can parse it as a C string. */
-    text[bytes_read] = '\0';
-
-    /* Convert the JSON text into a cJSON structure, then free the text buffer. */
+    // Parse the text, then free the buffer.
     cJSON *root = cJSON_Parse(text);
-    free(text);
+    SDL_free(text);
 
-    /* Stop if the file contents are not valid JSON. */
     if (root == NULL) {
-        const char *error = cJSON_GetErrorPtr();
-        SDL_Log("Invalid JSON: %s", error ? error : "parse error");
+        SDL_Log("Invalid JSON in wordbank.json");
         return SDL_APP_FAILURE;
     }
 
-    /* Find the top-level "languages" value and check that it is an array. */
-    const cJSON *languages =
-        cJSON_GetObjectItemCaseSensitive(root, "languages");
+    const cJSON *languages = cJSON_GetObjectItemCaseSensitive(root, "languages");
 
     if (!cJSON_IsArray(languages)) {
         SDL_Log("\"languages\" must be an array");
@@ -115,34 +79,31 @@ SDL_AppResult json_wordbank(void)
         return SDL_APP_FAILURE;
     }
 
-    /* Go through each entry in the languages array. */
     const cJSON *language;
     cJSON_ArrayForEach(language, languages) {
-        const cJSON *name =
-            cJSON_GetObjectItemCaseSensitive(language, "name");
-        const cJSON *words =
-            cJSON_GetObjectItemCaseSensitive(language, "words");
+        const cJSON *code = cJSON_GetObjectItemCaseSensitive(language, "code");
 
-        /* Skip entries that don't have the expected fields and types. */
-        if (!cJSON_IsString(name) || !cJSON_IsObject(words)) {
+        if (!cJSON_IsString(code) || SDL_strcmp(code->valuestring, "ja") != 0) {
             continue;
         }
 
-        /* Print the language name. */
-        SDL_Log("%s:", name->valuestring);
-
-        /* Print each word key and its translated value. */
+        const cJSON *words = cJSON_GetObjectItemCaseSensitive(language, "words");
         const cJSON *word;
+
         cJSON_ArrayForEach(word, words) {
             if (cJSON_IsString(word)) {
-                SDL_Log("  %s: %s", word->string, word->valuestring);
+                SDL_Log("%s", word->valuestring);
             }
+        }
+
+        const cJSON *item = cJSON_GetObjectItemCaseSensitive(words, "hello");
+        if (cJSON_IsString(item)) {
+            SDL_strlcpy(target, item->valuestring, sizeof(target));
         }
     }
 
-    /* Free the cJSON structure and report success. */
     cJSON_Delete(root);
-    return SDL_APP_SUCCESS;
+    return SDL_APP_CONTINUE;
 }
 
 static bool GetHighlightExtents(EditBox *edit, int *marker, int *length)
@@ -1131,7 +1092,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         return SDL_APP_FAILURE;
     }
 
-    if (!SDL_SetRenderVSync(renderer, 60)) {
+    if (!SDL_SetRenderVSync(renderer, 1)) {
         SDL_Log("Failed to enable VSync: %s", SDL_GetError());
     }
 
@@ -1164,7 +1125,15 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     EditBox_SetFocus(edit, true);
     TTF_SetTextColor(edit->text, 255, 255, 255, 255);
 
-    json_wordbank();
+    if (json_wordbank() == SDL_APP_FAILURE) {
+        return SDL_APP_FAILURE;
+    }
+
+    prompt = TTF_CreateText(engine, font, target, 0);
+    if (!prompt) {
+        SDL_Log("Couldn't create prompt: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -1176,14 +1145,19 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
         return SDL_APP_SUCCESS;
 
     EditBox *edit = (EditBox *)appstate;
-    EditBox_HandleEvent(edit, event);
 
-    if(edit->text->text != NULL) {
-        if (strcmp(edit->text->text,"justin") == 0) {
+    if (event->type == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_RETURN) {
+        if (edit->text->text && SDL_strcmp(edit->text->text, target) == 0) {
+            SDL_Log("Correct!");
             EditBox_SelectAll(edit);
         }
+        else {
+            SDL_Log("Try again");
+        }
+        return SDL_APP_CONTINUE;
     }
 
+    EditBox_HandleEvent(edit, event);
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
 
@@ -1202,6 +1176,8 @@ SDL_AppResult SDL_AppIterate(void *appstate)
         edit->rect.w + PADDING * 2,
         edit->rect.h + PADDING * 2
     };
+
+    TTF_DrawRendererText(prompt, 20.0f, 20.0f);
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderRect(renderer, &border);
