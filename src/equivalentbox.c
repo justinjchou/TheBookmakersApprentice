@@ -1,0 +1,125 @@
+/*
+ * Copyright (C) 2026 Justin Chou <justinjchou@gmail.com>
+ *
+ * The equivalents box: shows the current word in every language
+ * except the answer language.
+*/
+#include "equivalentbox.h"
+
+#define EQUIV_FONT_SIZE 24.0f  // Text size in the box
+#define EQUIV_GAP 6.0f         // Gap between lines
+#define EQUIV_MARGIN 20.f      // Gap between the box and the window edge
+#define EQUIV_PADDING 12.0f    // Gap between the border and the text
+
+// static means these can only be used in this file
+static TTF_Font *equiv_fonts[LANG_COUNT];
+static TTF_Text *equiv_texts[LANG_COUNT];
+static float equiv_widest = 0.0f;   // Width in pixels of the widest word
+static bool equiv_visible = false;  // False once there are no words left
+
+bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT])
+{
+    equiv_widest = 0.0f;
+
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        // The answer never appears in the box, so it needs no font or text
+        if (i == ANSWER_LANG)
+            continue;
+
+        // Copy the font so changing its size doesn't affect the original
+        equiv_fonts[i] = TTF_CopyFont(fonts[i]);
+        if (!equiv_fonts[i] || !TTF_SetFontSize(equiv_fonts[i], EQUIV_FONT_SIZE)) {
+            SDL_Log("Couldn't create small font: %s", SDL_GetError());
+            return false;
+        }
+
+        // Starts empty. EquivBox_SetWord fills it in below.
+        equiv_texts[i] = TTF_CreateText(engine, equiv_fonts[i], "", 0);
+        if (!equiv_texts[i]) {
+            SDL_Log("Couldn't create equivalent: %s", SDL_GetError());
+            return false;
+        }
+
+        // Arabic is written right to left
+        if (SDL_strcmp(lang_codes[i], "ar") == 0) {
+            TTF_SetTextDirection(equiv_texts[i], TTF_DIRECTION_RTL);
+            TTF_SetTextScript(equiv_texts[i], TTF_StringToTag("Arab"));
+        }
+
+        // Measure every word, so the box can stay one width all game
+        for (int j = 0; j < word_count[i]; ++j) {
+            int w = 0;
+            if (TTF_GetStringSize(equiv_fonts[i], word_target[i][j], 0, &w, NULL)) {
+                equiv_widest = SDL_max(equiv_widest, (float)w);
+            }
+        }
+    }
+
+    EquivBox_SetWord(0);
+    return true;
+}
+
+void EquivBox_SetWord(int word)
+{
+    // Hide the box when there is no such word
+    equiv_visible = word >= 0 && word < word_count[ANSWER_LANG];
+    if (!equiv_visible)
+        return;
+
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        if (i == ANSWER_LANG)
+            continue;
+        TTF_SetTextString(equiv_texts[i], word_target[i][word], 0);
+    }
+}
+
+void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h)
+{
+    if (!equiv_visible)
+        return;
+
+    // Add up the line heights
+    float total_h = 0.0f;
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        if (i == ANSWER_LANG)
+            continue;
+        int h = 0;
+        TTF_GetTextSize(equiv_texts[i], NULL, &h);
+        total_h += h + EQUIV_GAP;
+    }
+    // No gap after last line
+    total_h -= EQUIV_GAP;
+
+    // Work back from the bottom-right corner to find the top-left
+    SDL_FRect box;
+    box.w = equiv_widest + EQUIV_PADDING * 2;
+    box.h = total_h + EQUIV_PADDING * 2;
+    box.x = window_w - EQUIV_MARGIN - box.w;
+    box.y = window_h - EQUIV_MARGIN - box.h;
+
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+    SDL_RenderRect(renderer, &box);
+
+    // Whole-number positions keep the letters sharp
+    float x = SDL_roundf(box.x + EQUIV_PADDING);
+    float y = SDL_roundf(box.y + EQUIV_PADDING);
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        if (i == ANSWER_LANG)
+            continue;
+        int h = 0;
+        TTF_GetTextSize(equiv_texts[i], NULL, &h);
+        TTF_DrawRendererText(equiv_texts[i], x, y);
+        y += h + EQUIV_GAP;
+    }
+}
+
+void EquivBox_Quit(void)
+{
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        TTF_DestroyText(equiv_texts[i]);
+        TTF_CloseFont(equiv_fonts[i]);
+        equiv_texts[i] = NULL;
+        equiv_fonts[i] = NULL;
+    }
+    equiv_visible = false;
+}

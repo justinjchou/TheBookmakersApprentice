@@ -13,6 +13,7 @@
 
 // Programmer defined headers
 #include "editbox.h"
+#include "equivalentbox.h"
 #include "json_wordbank.h"
 
 SDL_Window *window = NULL;
@@ -61,54 +62,6 @@ SDL_FRect rect = {
     RECT_YSIZE
 };
 
-#define EQUIV_FONT_SIZE 24.0f  // Text size in the equivalents box
-#define EQUIV_MARGIN 20.f      // Gap between the box and the window edge
-#define EQUIV_PADDING 12.0f    // Gap between the border and the text
-#define EQUIV_GAP 6.0f         // Gap between lines
-
-// Small copies of the fonts and words, used only by the equivalents box
-static TTF_Font *equiv_fonts[LANG_COUNT];
-static TTF_Text *equiv_texts[LANG_COUNT];
-static float equiv_widest = 0.0f;
-
-static void DrawEquivalentBox(void)
-{
-    // No words left, so nothing to show
-    if (word_current >= word_count[ANSWER_LANG]) 
-        return;
-
-    // Add up the line heights. The width was measured at AppInit
-    float total_h = 0.0f;
-    for (int i = 0; i < LANG_COUNT; ++i) {
-        int h = 0;
-        TTF_GetTextSize(equiv_texts[i], NULL, &h);
-        total_h += h + EQUIV_GAP;
-    }
-
-    // No gap after last line
-    total_h -= EQUIV_GAP;
-
-    SDL_FRect equiv_box;
-    equiv_box.w = equiv_widest + EQUIV_PADDING * 2;
-    equiv_box.h = total_h + EQUIV_PADDING * 2;
-    equiv_box.x = WIDTH - EQUIV_MARGIN - equiv_box.w;
-    equiv_box.y = HEIGHT - EQUIV_MARGIN - equiv_box.h;
-
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    SDL_RenderRect(renderer, &equiv_box);
-
-    // Whole-number positions keep the letters sharp
-    float x = SDL_roundf(equiv_box.x + EQUIV_PADDING);
-    float y = SDL_roundf(equiv_box.y + EQUIV_PADDING);
-    for (int i = 0; i < LANG_COUNT; ++i) {
-        if (i == ANSWER_LANG)
-            continue;
-        int h = 0;
-        TTF_GetTextSize(equiv_texts[i], NULL, &h);
-        TTF_DrawRendererText(equiv_texts[i], x, y);
-        y += h + EQUIV_GAP;
-    }
-}
 
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
@@ -174,6 +127,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         return SDL_APP_FAILURE;
     }
 
+
     for (int i = 0; i < LANG_COUNT; ++i) {
         prompts[i] = TTF_CreateText(engine, FontForCode(lang_codes[i]),
                                     word_target[i][0], 0);
@@ -186,35 +140,16 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
             TTF_SetTextDirection(prompts[i], TTF_DIRECTION_RTL);
             TTF_SetTextScript(prompts[i], TTF_StringToTag("Arab"));
         }
-
-        // Same word again at a smaller size, for the equivalents box
-        equiv_fonts[i] = TTF_CopyFont(FontForCode(lang_codes[i]));
-        if (!equiv_fonts[i] || !TTF_SetFontSize(equiv_fonts[i], EQUIV_FONT_SIZE)) {
-            SDL_Log("Couldn't create small font: %s", SDL_GetError());
-            return SDL_APP_FAILURE;
-        }
-        equiv_texts[i] = TTF_CreateText(engine, equiv_fonts[i], word_target[i][0], 0);
-        if (!equiv_texts[i]) {
-            SDL_Log("Couldn't create equivalent: %s", SDL_GetError());
-            return SDL_APP_FAILURE;
-        }
-        if (SDL_strcmp(lang_codes[i], "ar") == 0) {
-            TTF_SetTextDirection(equiv_texts[i], TTF_DIRECTION_RTL);
-            TTF_SetTextScript(equiv_texts[i], TTF_StringToTag("Arab"));
-        }
-
-        // Find the widest word that can appear in the equivalents box
-        if (i != ANSWER_LANG) {
-            for (int j = 0; j < word_count[i]; ++j) {
-                int w = 0;
-                if (TTF_GetStringSize(equiv_fonts[i], word_target[i][j], 0, &w, NULL)) {
-                    equiv_widest = SDL_max(equiv_widest, (float)w);
-                }
-            }
-        }
     }
 
-    SDL_Log("Widest equivalent: %.0f px", equiv_widest);
+    // Initialize the equivalents box, with the fonts in the same order as lang_codes
+    TTF_Font *fonts[LANG_COUNT];
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        fonts[i] = FontForCode(lang_codes[i]);
+    }
+    if (!EquivBox_Init(engine, fonts)) {
+        return SDL_APP_FAILURE;
+    }
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -233,16 +168,15 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
             word_current++;
             bool done = word_current >= word_count[ANSWER_LANG];
             for (int i = 0; i < LANG_COUNT; ++i) {
-                const char *next = done ? "" : word_target[i][word_current];
-                TTF_SetTextString(prompts[i], next, 0);
-                TTF_SetTextString(equiv_texts[i], next, 0);
+                TTF_SetTextString(prompts[i], done ? "" : word_target[i][word_current], 0);
             }
+            EquivBox_SetWord(word_current);
             EditBox_SelectAll(edit);
         } else {
             SDL_Log("Try again");
         }
-        return SDL_APP_CONTINUE;
-    }      
+            return SDL_APP_CONTINUE;  /* carry on with the program! */
+    }
 
     EditBox_HandleEvent(edit, event);
     return SDL_APP_CONTINUE;  /* carry on with the program! */
@@ -267,12 +201,14 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     // The word to answer, in the middle of the window
     int answer_w = 0, answer_h = 0;
     TTF_GetTextSize(prompts[ANSWER_LANG], &answer_w, &answer_h);
-    TTF_DrawRendererText( prompts[ANSWER_LANG], 
+    TTF_DrawRendererText(prompts[ANSWER_LANG],
             SDL_roundf((WIDTH - answer_w) / 2.0f),
             SDL_roundf((HEIGHT - answer_h) / 2.0f));
 
-    DrawEquivalentBox();
+    // The same word in the other languages, bottom right
+    EquivBox_Draw(renderer, WIDTH, HEIGHT);
 
+    // The box the player types in
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderRect(renderer, &border);
     EditBox_Draw(edit);
@@ -287,9 +223,8 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
     for (int i = 0; i < LANG_COUNT; ++i) {
         TTF_DestroyText(prompts[i]);
-        TTF_DestroyText(equiv_texts[i]);
-        TTF_CloseFont(equiv_fonts[i]);
     }
+    EquivBox_Quit();
     EditBox_Destroy((EditBox *)appstate);
     TTF_CloseFont(font);
     TTF_CloseFont(font_ar);

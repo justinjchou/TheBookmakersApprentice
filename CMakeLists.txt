@@ -8,7 +8,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(DEPENDENCIES_REQUIRED REQUIRED IMPORTED_TARGET sdl3 sdl3-ttf libcjson)
 
 # Builds a program called game from the source files
-add_executable(game src/main.c src/editbox.c src/json_wordbank.c)
+add_executable(game src/main.c src/editbox.c src/json_wordbank.c src/equivalentbox.c)
 # -Wall enables common warnings, -Werror turns warnings into errors, -pedantic warns about code that goes against ISO C
 target_compile_options(game PRIVATE -Wall -Werror -pedantic)
 # Links game against the libraries
