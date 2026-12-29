@@ -3,7 +3,7 @@
 #include "json_wordbank.h"
 
 const char *lang_codes[LANG_COUNT] = {
-    "ar", "zh-Hans", "zh-Hant", "nl", "fr", "de", "ja", "ko", "ru"
+    "ar", "zh-Hans", "zh-Hant", "nl", "fr", "de", "ja", "ko", "ru", "es"
 };
 
 char word_target[LANG_COUNT][MAX_WORDS][128];

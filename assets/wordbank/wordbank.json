@@ -100,13 +100,25 @@
       "name": "Russian",
       "code": "ru",
       "words": {
-        "hello": "Здравствуйте",
-        "goodbye": "До свидания",
-        "please": "Пожалуйста",
-        "thank_you": "Спасибо",
-        "yes": "Да",
-        "no": "Нет"
+        "hello": "здравствуйте",
+        "goodbye": "до свидания",
+        "please": "пожалуйста",
+        "thank_you": "спасибо",
+        "yes": "да",
+        "no": "нет"
       }
+    },
+    {
+      "name": "Spanish",
+      "code": "es",
+      "words": {
+        "hello": "hola",
+        "goodbye": "adiós",
+        "please": "por favor",
+        "thank_you": "gracias",
+        "yes": "sí",
+        "no": "no"
+    }
     }
   ]
 }

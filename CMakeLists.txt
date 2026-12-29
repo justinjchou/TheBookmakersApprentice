@@ -13,3 +13,7 @@ add_executable(game src/main.c src/editbox.c src/json_wordbank.c)
 target_compile_options(game PRIVATE -Wall -Werror -pedantic)
 # Links game against the libraries
 target_link_libraries(game PRIVATE PkgConfig::DEPENDENCIES_REQUIRED)
+
+# Checks for leaks and memory errors
+target_compile_options(game PRIVATE -g -fsanitize=address)
+target_link_options(game PRIVATE -fsanitize=address)

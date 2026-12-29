@@ -1,7 +1,7 @@
 #pragma once
 #include <SDL3/SDL.h>
 
-#define LANG_COUNT 9
+#define LANG_COUNT 10
 #define ANSWER_LANG 6
 #define MAX_WORDS 2000
 
