@@ -23,11 +23,14 @@ SDL_Renderer *renderer = NULL;
 const int WIDTH = 1280;
 const int HEIGHT = 960;
 const float PADDING = 8;
+const float FONT_SIZE = 48.0f;
 const int RECT_XSIZE = WIDTH / 3;
 const int RECT_YSIZE = HEIGHT / 8;
 
 static int word_current = 0;
 static Uint64 answered_at = 0;
+static float ui_scale = 1.0f;           // How much bigger the real window is than WIDTH X HEIGHT
+static int window_w = 0, window_h = 0;  // Real window size in pixels
 
 static TTF_TextEngine *engine = NULL;
 TTF_Text *prompts[LANG_COUNT];
@@ -62,6 +65,32 @@ SDL_FRect rect = {
     RECT_XSIZE,
     RECT_YSIZE
 };
+
+// Fits everything to the window. Called at startup and whenever the window changes size
+static void UpdateLayout(EditBox *edit)
+{
+    if (!SDL_GetRenderOutputSize(renderer, &window_w, &window_h) || window_w <= 0 || window_h <= 0)
+        return;
+
+    // Use the smaller of the two so nothing goes off the edge
+    ui_scale = SDL_min((float)window_w / WIDTH, (float)window_h / HEIGHT);
+
+    // Changing the font size makes SDL_ttf draw new, sharp letters
+    TTF_Font *all_fonts[] = { font, font_ar, font_zh_hans, font_zh_hant, font_ja, font_ko };
+    for (size_t i = 0; i < SDL_arraysize(all_fonts); ++i) {
+        TTF_SetFontSize(all_fonts[i], FONT_SIZE * ui_scale);
+    }
+    EquivBox_SetScale(ui_scale);
+
+    // Scale the edit box, and keep the layout centered if the window is a different shape
+    float left = (window_w - WIDTH * ui_scale) / 2.0f;
+    float top = (window_h - HEIGHT * ui_scale) / 2.0f;
+    edit->rect.x = SDL_roundf(left + rect.x * ui_scale);
+    edit->rect.y = SDL_roundf(top + rect.y * ui_scale);
+    edit->rect.w = SDL_roundf(rect.w * ui_scale);
+    edit->rect.h = SDL_roundf(rect.h * ui_scale);
+    TTF_SetTextWrapWidth(edit->text, (int)edit->rect.w);
+}
 
 static void CheckAnswer(EditBox *edit)
 {
@@ -99,17 +128,17 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         return SDL_APP_FAILURE;
     }
 
-    /* Create the window and the logical presentation 8 */
-    if (!SDL_CreateWindowAndRenderer("The Bookmaker's Apprentice", WIDTH, HEIGHT, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
+    /* Create the window and the logical presentation */
+    if (!SDL_CreateWindowAndRenderer("The Bookmaker's Apprentice", WIDTH, HEIGHT, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY, &window, &renderer)) {
         SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
 
+    SDL_SetWindowMinimumSize(window, WIDTH / 2, HEIGHT / 2);
+
     if (!SDL_SetRenderVSync(renderer, 1)) {
         SDL_Log("Failed to enable VSync: %s", SDL_GetError());
     }
-
-    SDL_SetRenderLogicalPresentation(renderer, WIDTH, HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
     SDL_SetAppMetadata("The Bookmaker's Apprentice", "0.1", "com.thebookmakersapprentice");
 
@@ -181,6 +210,8 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         return SDL_APP_FAILURE;
     }
 
+    UpdateLayout(edit);
+
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
 
@@ -192,6 +223,11 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 
     EditBox *edit = (EditBox *)appstate;
 
+    if (event->type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+        UpdateLayout(edit);
+        return SDL_APP_CONTINUE;
+    }
+
     if (event->type == SDL_EVENT_KEY_DOWN &&
         (event->key.key == SDLK_RETURN || event->key.key == SDLK_KP_ENTER))
         return SDL_APP_CONTINUE;
@@ -199,6 +235,8 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
     if (IsLeftoverAnswer(event))
         return SDL_APP_CONTINUE;
 
+    // Turn mouse positions into pixels, in case the desktop has displaying scaling
+    SDL_ConvertEventToRenderCoordinates(renderer, event);
     EditBox_HandleEvent(edit, event);
     CheckAnswer(edit);
     return SDL_APP_CONTINUE;  /* carry on with the program! */
@@ -213,23 +251,23 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0xFF);
     SDL_RenderClear(renderer);
 
+    float padding = SDL_roundf(PADDING * ui_scale);
     SDL_FRect border = {
-        edit->rect.x - PADDING,
-        edit->rect.y - PADDING,
-        edit->rect.w + PADDING * 2,
-        edit->rect.h + PADDING * 2
+        edit->rect.x - padding,
+        edit->rect.y - padding,
+        edit->rect.w + padding * 2,
+        edit->rect.h + padding * 2
     };
 
     // The word to answer, in the middle of the window
     int answer_w = 0, answer_h = 0;
     TTF_GetTextSize(prompts[ANSWER_LANG], &answer_w, &answer_h);
     TTF_DrawRendererText(prompts[ANSWER_LANG],
-            SDL_roundf((WIDTH - answer_w) / 2.0f),
-            SDL_roundf((HEIGHT - answer_h) / 2.0f));
+            SDL_roundf((window_w - answer_w) / 2.0f),
+            SDL_roundf((window_h - answer_h) / 2.0f));
 
     // The same word in the other languages, bottom right
-    EquivBox_Draw(renderer, WIDTH, HEIGHT);
-
+    EquivBox_Draw(renderer, window_w, window_h);
     // The box the player types in
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderRect(renderer, &border);

@@ -7,14 +7,15 @@
 #include "equivalentbox.h"
 
 #define EQUIV_FONT_SIZE 24.0f  // Text size in the box
-#define EQUIV_GAP 6.0f         // Gap between lines
 #define EQUIV_MARGIN 20.f      // Gap between the box and the window edge
 #define EQUIV_PADDING 12.0f    // Gap between the border and the text
+#define EQUIV_GAP 6.0f         // Gap between lines
 
 // static means these can only be used in this file
 static TTF_Font *equiv_fonts[LANG_COUNT];
 static TTF_Text *equiv_texts[LANG_COUNT];
 static float equiv_widest = 0.0f;   // Width in pixels of the widest word
+static float equiv_scale = 1.0f;    // Set by EquivBox_SetScale to match the window
 static bool equiv_visible = false;  // False once there are no words left
 
 bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT])
@@ -73,10 +74,25 @@ void EquivBox_SetWord(int word)
     }
 }
 
+void EquivBox_SetScale(float scale)
+{
+    equiv_scale = scale;
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        if (i == ANSWER_LANG) 
+            continue;
+        TTF_SetFontSize(equiv_fonts[i], EQUIV_FONT_SIZE * scale);
+    }
+}
+
 void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h)
 {
     if (!equiv_visible)
         return;
+
+    // Scale the spacing to match the text
+    float margin = EQUIV_MARGIN * equiv_scale;
+    float padding = EQUIV_PADDING * equiv_scale;
+    float gap = SDL_roundf(EQUIV_GAP * equiv_scale);
 
     // Add up the line heights
     float total_h = 0.0f;
@@ -85,31 +101,31 @@ void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h)
             continue;
         int h = 0;
         TTF_GetTextSize(equiv_texts[i], NULL, &h);
-        total_h += h + EQUIV_GAP;
+        total_h += h + gap;
     }
     // No gap after last line
-    total_h -= EQUIV_GAP;
+    total_h -= gap;
 
     // Work back from the bottom-right corner to find the top-left
     SDL_FRect box;
-    box.w = equiv_widest + EQUIV_PADDING * 2;
-    box.h = total_h + EQUIV_PADDING * 2;
-    box.x = window_w - EQUIV_MARGIN - box.w;
-    box.y = window_h - EQUIV_MARGIN - box.h;
+    box.w = SDL_ceilf(equiv_widest * equiv_scale) + padding * 2;
+    box.h = total_h + padding * 2;
+    box.x = SDL_roundf(window_w - margin - box.w);
+    box.y = SDL_roundf(window_h - margin - box.h);
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderRect(renderer, &box);
 
     // Whole-number positions keep the letters sharp
-    float x = SDL_roundf(box.x + EQUIV_PADDING);
-    float y = SDL_roundf(box.y + EQUIV_PADDING);
+    float x = SDL_roundf(box.x + padding);
+    float y = SDL_roundf(box.y + padding);
     for (int i = 0; i < LANG_COUNT; ++i) {
         if (i == ANSWER_LANG)
             continue;
         int h = 0;
         TTF_GetTextSize(equiv_texts[i], NULL, &h);
         TTF_DrawRendererText(equiv_texts[i], x, y);
-        y += h + EQUIV_GAP;
+        y += h + gap;
     }
 }
 
