@@ -32,12 +32,18 @@ static char word_target[LANG_COUNT][MAX_WORDS][128];
 static int word_count [LANG_COUNT];
 static int word_current = 0;
 
-// Font initializers
-static TTF_Font *font = NULL;
-static TTF_Font *arabic = NULL;
-// static TTF_Font *font-zh-Hans";
 static TTF_TextEngine *engine = NULL;
 TTF_Text *prompts[LANG_COUNT];
+static TTF_Font *font, *font_ar, *font_zh_hans, *font_zh_hant, *font_ja, *font_ko;
+static TTF_Font *FontForCode(const char *code)
+{
+    if (SDL_strcmp(code, "ar") == 0) return font_ar;
+    if (SDL_strcmp(code, "zh-Hans") == 0) return font_zh_hans;
+    if (SDL_strcmp(code, "zh-Hant") == 0) return font_zh_hant;
+    if (SDL_strcmp(code, "ja") == 0) return font_ja;
+    if (SDL_strcmp(code, "ko") == 0) return font_ko;
+    return font;
+}
 
 SDL_FRect rect = {
     WIDTH - RECT_XSIZE / 2 - (WIDTH / 2),
@@ -1114,18 +1120,25 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         SDL_Log("Create text engine failed: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
+    
+    font         = TTF_OpenFont("../fonts/NotoSans-Regular.ttf", 48.0f);
+    font_ar      = TTF_OpenFont("../fonts/NotoSansArabic-Regular.ttf", 48.0f);
+    font_zh_hans = TTF_OpenFont("../fonts/NotoSansSC-Regular.ttf", 48.0f);
+    font_zh_hant = TTF_OpenFont("../fonts/NotoSansTC-Regular.ttf", 48.0f);
+    font_ja      = TTF_OpenFont("../fonts/NotoSansJP-Regular.ttf", 48.0f);
+    font_ko      = TTF_OpenFont("../fonts/NotoSansKR-Regular.ttf", 48.0f);
 
-    // Open the font
-    font = TTF_OpenFont("../fonts/NotoSans-Regular.ttf", 48.0f);
-    if (!font) {
-        SDL_Log("Couldn't open font: %s", SDL_GetError());
+    if (!font || !font_ar || !font_zh_hans || !font_zh_hant || !font_ja || !font_ko) {
+        SDL_Log("Couldn't open a font: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
-    arabic = TTF_OpenFont("../fonts/NotoSansArabic-Regular.ttf", 48.0f);
-    if (!arabic || !TTF_AddFallbackFont(font, arabic)) {
-        SDL_Log("Couldn't open Arabic font: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
+
+    /* Fallbacks so the edit box can show what the player types */
+    TTF_AddFallbackFont(font, font_ar);
+    TTF_AddFallbackFont(font, font_ja);
+    TTF_AddFallbackFont(font, font_zh_hans);
+    TTF_AddFallbackFont(font, font_zh_hant);
+    TTF_AddFallbackFont(font, font_ko);
 
     // Initialize the EditBox
     EditBox *edit = EditBox_Create(window, renderer, engine, font, &rect);
@@ -1138,14 +1151,18 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     }
 
     for (int i = 0; i < LANG_COUNT; ++i) {
-        prompts[i] = TTF_CreateText(engine, font, word_target[i][0], 0);
+        prompts[i] = TTF_CreateText(engine, FontForCode(lang_codes[i]),
+                                    word_target[i][0], 0);
         if (!prompts[i]) {
             SDL_Log("Couldn't create prompt: %s", SDL_GetError());
             return SDL_APP_FAILURE;
         }
+
+        if (SDL_strcmp(lang_codes[i], "ar") == 0) {
+            TTF_SetTextDirection(prompts[i], TTF_DIRECTION_RTL);
+            TTF_SetTextScript(prompts[i], TTF_StringToTag("Arab"));
+        }
     }
-    TTF_SetTextDirection(prompts[0], TTF_DIRECTION_RTL);   /* Arabic */
-    TTF_SetTextScript(prompts[0], TTF_StringToTag("Arab"));
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -1220,7 +1237,11 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
     }
     EditBox_Destroy((EditBox *)appstate);
     TTF_CloseFont(font);
-    TTF_CloseFont(arabic);
+    TTF_CloseFont(font_ar);
+    TTF_CloseFont(font_zh_hans);
+    TTF_CloseFont(font_zh_hant);
+    TTF_CloseFont(font_ja);
+    TTF_CloseFont(font_ko);
     TTF_DestroyRendererTextEngine(engine);
     //Destroy window
     SDL_DestroyRenderer( renderer );
