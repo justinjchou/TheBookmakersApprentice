@@ -4,6 +4,7 @@
 
 #define CURSOR_BLINK_INTERVAL_MS 500
 
+// Private helpers, static which C gives a function internal linkage.
 static void DrawText(EditBox *edit, TTF_Text *text, float x, float y)
 {
 #ifdef TEST_SURFACE_ENGINE
@@ -988,3 +989,27 @@ bool EditBox_HandleEvent(EditBox *edit, SDL_Event *event)
     return false;
 }
 
+// Empties the edit box and clears its state
+void EditBox_Clear(EditBox *edit)
+{
+    // Safety check, if there's no edit box elave the function instead of crashing
+    if (!edit) {
+        return;
+    }
+
+    // Turning focus on and off makes the input method forget what it was composing
+    // Remembers whether the edit box was active before the function changes it.
+    // has_focus belongs in struct because the edit box has to remember it between function calls.
+    bool had_focus = edit->has_focus;
+    EditBox_SetFocus(edit, false);
+
+    ResetComposition(edit);
+    ClearCandidates(edit);
+    TTF_SetTextString(edit->text, "", 0);
+    edit->cursor = 0;
+    edit->highlighting = false;
+    edit->highlight1 = -1;
+    edit->highlight2 = -2;
+
+    EditBox_SetFocus(edit, had_focus);
+}

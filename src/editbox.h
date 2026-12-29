@@ -62,3 +62,4 @@ extern void EditBox_Cut(EditBox *edit);
 extern void EditBox_Paste(EditBox *edit);
 extern void EditBox_Insert(EditBox *edit, const char *text);
 extern bool EditBox_HandleEvent(EditBox *edit, SDL_Event *event);
+extern void EditBox_Clear(EditBox *edit);

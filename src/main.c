@@ -27,6 +27,7 @@ const int RECT_XSIZE = WIDTH / 3;
 const int RECT_YSIZE = HEIGHT / 8;
 
 static int word_current = 0;
+static Uint64 answered_at = 0;
 
 static TTF_TextEngine *engine = NULL;
 TTF_Text *prompts[LANG_COUNT];
@@ -62,6 +63,32 @@ SDL_FRect rect = {
     RECT_YSIZE
 };
 
+static void CheckAnswer(EditBox *edit)
+{
+    // No words left, or nothing typed yet
+    if (word_current >= word_count[ANSWER_LANG] || !edit->text->text)
+        return;
+    if (SDL_strcmp(edit->text->text, word_target[ANSWER_LANG][word_current]) !=0)
+        return;
+
+    ++word_current;
+    answered_at = SDL_GetTicks();
+
+    bool done = word_current >= word_count[ANSWER_LANG];
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        TTF_SetTextString(prompts[i], done ? "" : word_target[i][word_current], 0);
+    }
+    EquivBox_SetWord(word_current);
+    EditBox_Clear(edit);
+}
+
+static bool IsLeftoverAnswer(const SDL_Event *event)
+{
+    return event->type == SDL_EVENT_TEXT_INPUT &&
+        word_current > 0 &&
+        SDL_GetTicks() - answered_at < 250 &&
+        SDL_strcmp(event->text.text, word_target[ANSWER_LANG][word_current - 1]) == 0;
+}
 
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
@@ -119,6 +146,10 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 
     // Initialize the EditBox
     EditBox *edit = EditBox_Create(window, renderer, engine, font, &rect);
+    if (!edit) {
+        SDL_Log("Couldn't create edit box: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
     *appstate = edit;
     EditBox_SetFocus(edit, true);
     TTF_SetTextColor(edit->text, 255, 255, 255, 255);
@@ -126,7 +157,6 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     if (json_wordbank() == SDL_APP_FAILURE) {
         return SDL_APP_FAILURE;
     }
-
 
     for (int i = 0; i < LANG_COUNT; ++i) {
         prompts[i] = TTF_CreateText(engine, FontForCode(lang_codes[i]),
@@ -162,23 +192,15 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 
     EditBox *edit = (EditBox *)appstate;
 
-     if (event->type == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_RETURN) {
-        if (word_current < word_count[ANSWER_LANG] && edit->text->text &&
-            SDL_strcmp(edit->text->text, word_target[ANSWER_LANG][word_current]) == 0) {
-            word_current++;
-            bool done = word_current >= word_count[ANSWER_LANG];
-            for (int i = 0; i < LANG_COUNT; ++i) {
-                TTF_SetTextString(prompts[i], done ? "" : word_target[i][word_current], 0);
-            }
-            EquivBox_SetWord(word_current);
-            EditBox_SelectAll(edit);
-        } else {
-            SDL_Log("Try again");
-        }
-            return SDL_APP_CONTINUE;  /* carry on with the program! */
-    }
+    if (event->type == SDL_EVENT_KEY_DOWN &&
+        (event->key.key == SDLK_RETURN || event->key.key == SDLK_KP_ENTER))
+        return SDL_APP_CONTINUE;
+
+    if (IsLeftoverAnswer(event))
+        return SDL_APP_CONTINUE;
 
     EditBox_HandleEvent(edit, event);
+    CheckAnswer(edit);
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
 
