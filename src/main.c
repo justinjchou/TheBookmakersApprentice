@@ -4,7 +4,6 @@
  * This is where our core game play logic resides.
 */
 #define SDL_MAIN_USE_CALLBACKS 1  /* use the callbacks instead of main() */
-#define MAX_WORDS 2000
 #include <stdio.h>
 #include <stdlib.h>
 #include "string.h"
@@ -25,14 +24,20 @@ const int RECT_XSIZE = WIDTH / 2;
 const int RECT_YSIZE = HEIGHT / 4;
 const int CURSOR_BLINK_INTERVAL_MS = 500;
 
-static char word_target[MAX_WORDS][128];
-static int word_count = 0;
+#define LANG_COUNT 9
+#define ANSWER_LANG 6
+#define MAX_WORDS 2000
+static const char *lang_codes[LANG_COUNT] =  {"ar", "zh-Hans", "zh-Hant", "nl", "fr", "de", "ja", "ko", "ru"};
+static char word_target[LANG_COUNT][MAX_WORDS][128];
+static int word_count [LANG_COUNT];
 static int word_current = 0;
 
 // Font initializers
 static TTF_Font *font = NULL;
+static TTF_Font *arabic = NULL;
+// static TTF_Font *font-zh-Hans";
 static TTF_TextEngine *engine = NULL;
-TTF_Text *prompt = NULL;
+TTF_Text *prompts[LANG_COUNT];
 
 SDL_FRect rect = {
     WIDTH - RECT_XSIZE / 2 - (WIDTH / 2),
@@ -85,21 +90,19 @@ SDL_AppResult json_wordbank(void)
     const cJSON *language;
     cJSON_ArrayForEach(language, languages) {
         const cJSON *code = cJSON_GetObjectItemCaseSensitive(language, "code");
-
-        if (!cJSON_IsString(code) || SDL_strcmp(code->valuestring, "ja") != 0) {
-            continue;
-        }
-
         const cJSON *words = cJSON_GetObjectItemCaseSensitive(language, "words");
-        const cJSON *word;
+        if (!cJSON_IsString(code)) continue;
 
-        cJSON_ArrayForEach(word, words) {
-            if (cJSON_IsString(word) && word_count < MAX_WORDS) {
-                SDL_strlcpy(word_target[word_count], word->valuestring, sizeof(word_target[0]));
-                ++word_count;
+        for (int i = 0; i < LANG_COUNT; ++i) {
+            if (SDL_strcmp(code->valuestring, lang_codes[i]) != 0) continue;
+
+            const cJSON *word;
+            cJSON_ArrayForEach(word, words) {
+                if (cJSON_IsString(word) && word_count[i] < MAX_WORDS) {
+                    SDL_strlcpy(word_target[i][word_count[i]++], word->valuestring, 128);
+                }
             }
         }
-        break; // Found Japanese, stop looking
     }
 
     cJSON_Delete(root);
@@ -1113,9 +1116,14 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     }
 
     // Open the font
-    font = TTF_OpenFont("../fonts/DotGothic16-Regular.ttf", 22.0);
+    font = TTF_OpenFont("../fonts/NotoSans-Regular.ttf", 48.0f);
     if (!font) {
-        SDL_Log("Couldn't open font: %s\n", SDL_GetError());
+        SDL_Log("Couldn't open font: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+    arabic = TTF_OpenFont("../fonts/NotoSansArabic-Regular.ttf", 48.0f);
+    if (!arabic || !TTF_AddFallbackFont(font, arabic)) {
+        SDL_Log("Couldn't open Arabic font: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
 
@@ -1129,11 +1137,15 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         return SDL_APP_FAILURE;
     }
 
-    prompt = TTF_CreateText(engine, font, word_target[0], 0);
-    if (!prompt) {
-        SDL_Log("Couldn't create prompt: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        prompts[i] = TTF_CreateText(engine, font, word_target[i][0], 0);
+        if (!prompts[i]) {
+            SDL_Log("Couldn't create prompt: %s", SDL_GetError());
+            return SDL_APP_FAILURE;
+        }
     }
+    TTF_SetTextDirection(prompts[0], TTF_DIRECTION_RTL);   /* Arabic */
+    TTF_SetTextScript(prompts[0], TTF_StringToTag("Arab"));
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -1146,25 +1158,21 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 
     EditBox *edit = (EditBox *)appstate;
 
-    if (event->type == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_RETURN) {
-        if (word_current < word_count && edit->text->text &&
-            SDL_strcmp(edit->text->text, word_target[word_current]) == 0) {
-            SDL_Log("Correct!");
+     if (event->type == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_RETURN) {
+        if (word_current < word_count[ANSWER_LANG] && edit->text->text &&
+            SDL_strcmp(edit->text->text, word_target[ANSWER_LANG][word_current]) == 0) {
             word_current++;
-
-            if (word_current < word_count) {
-                TTF_SetTextString(prompt, word_target[word_current], 0);
-            } else {
-                TTF_SetTextString(prompt, "All done!", 0);
+            bool done = word_current >= word_count[ANSWER_LANG];
+            for (int i = 0; i < LANG_COUNT; ++i) {
+                TTF_SetTextString(prompts[i], done ? "" : word_target[i][word_current], 0);
             }
-
-            EditBox_SelectAll(edit);  /* typing now replaces the old answer */
+            EditBox_SelectAll(edit);
         } else {
             SDL_Log("Try again");
         }
         return SDL_APP_CONTINUE;
-    }
-    
+    }      
+
     EditBox_HandleEvent(edit, event);
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -1185,7 +1193,15 @@ SDL_AppResult SDL_AppIterate(void *appstate)
         edit->rect.h + PADDING * 2
     };
 
-    TTF_DrawRendererText(prompt, 20.0f, 20.0f);
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        int text_w, text_h;
+        TTF_GetTextSize(prompts[i], &text_w, &text_h);
+
+        float x = SDL_roundf((WIDTH - text_w) / 2.0f);
+        float y = 40.0f + i * 65.0f;
+
+        TTF_DrawRendererText(prompts[i], x, y);
+    }
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderRect(renderer, &border);
@@ -1199,10 +1215,13 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 /* This function runs once at shutdown. */
 void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
-    TTF_DestroyText(prompt);
-    TTF_DestroyRendererTextEngine(engine);
-    TTF_CloseFont(font);
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        TTF_DestroyText(prompts[i]);
+    }
     EditBox_Destroy((EditBox *)appstate);
+    TTF_CloseFont(font);
+    TTF_CloseFont(arabic);
+    TTF_DestroyRendererTextEngine(engine);
     //Destroy window
     SDL_DestroyRenderer( renderer );
     renderer = nullptr;
