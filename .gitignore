@@ -8,3 +8,9 @@
 
 # Compiled main binary
 main
+
+#CMake build output
+build/
+
+#direnv cache
+.direnv/

@@ -11,11 +11,18 @@ int word_count[LANG_COUNT];
 
 SDL_AppResult json_wordbank(void)
 {
-    // Read the whole file into a null-terminated buffer.
-    char *text = SDL_LoadFile("wordbank.json", NULL);
+    // Build the path relative to the executable.
+    const char *base = SDL_GetBasePath();
+    if (base == NULL) base = "";
+
+    char path[1024];
+    SDL_snprintf(path, sizeof path, "%s../assets/wordbank/wordbank.json", base);
+
+    // Read the whole file into a null-terminated buffer
+    char *text = SDL_LoadFile(path, NULL);
     if (text == NULL)
     {
-        SDL_Log("Cannot load wordbank.json: %s\n", SDL_GetError());
+        SDL_Log("Cannot load %s: %s", path, SDL_GetError());
         return SDL_APP_FAILURE;
     }
 

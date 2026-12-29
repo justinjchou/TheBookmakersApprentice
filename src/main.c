@@ -29,6 +29,19 @@ static int word_current = 0;
 
 static TTF_TextEngine *engine = NULL;
 TTF_Text *prompts[LANG_COUNT];
+static TTF_Font *open_font(const char *name)
+{
+    const char *base = SDL_GetBasePath();
+    if (!base) base = "";
+
+    char path[1024];
+    SDL_snprintf(path, sizeof path, "%s../assets/fonts/%s", base, name);
+
+    TTF_Font *f = TTF_OpenFont(path, 48.0f);
+    if (!f) 
+        SDL_Log("Cannot load %s: %s", path, SDL_GetError());
+    return f;
+}
 static TTF_Font *font, *font_ar, *font_zh_hans, *font_zh_hant, *font_ja, *font_ko;
 static TTF_Font *FontForCode(const char *code)
 {
@@ -82,12 +95,12 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         return SDL_APP_FAILURE;
     }
     
-    font         = TTF_OpenFont("../fonts/NotoSans-Regular.ttf", 48.0f);
-    font_ar      = TTF_OpenFont("../fonts/NotoSansArabic-Regular.ttf", 48.0f);
-    font_zh_hans = TTF_OpenFont("../fonts/NotoSansSC-Regular.ttf", 48.0f);
-    font_zh_hant = TTF_OpenFont("../fonts/NotoSansTC-Regular.ttf", 48.0f);
-    font_ja      = TTF_OpenFont("../fonts/NotoSansJP-Regular.ttf", 48.0f);
-    font_ko      = TTF_OpenFont("../fonts/NotoSansKR-Regular.ttf", 48.0f);
+    font         = open_font("NotoSans-Regular.ttf");
+    font_ar      = open_font("NotoSansArabic-Regular.ttf");
+    font_zh_hans = open_font("NotoSansSC-Regular.ttf");
+    font_zh_hant = open_font("NotoSansTC-Regular.ttf");
+    font_ja      = open_font("NotoSansJP-Regular.ttf");
+    font_ko      = open_font("NotoSansKR-Regular.ttf");
 
     if (!font || !font_ar || !font_zh_hans || !font_zh_hant || !font_ja || !font_ko) {
         SDL_Log("Couldn't open a font: %s", SDL_GetError());
