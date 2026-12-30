@@ -24,7 +24,7 @@ bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT])
 
     for (int i = 0; i < LANG_COUNT; ++i) {
         // The answer never appears in the box, so it needs no font or text
-        if (i == ANSWER_LANG)
+        if (i == lang_current)
             continue;
 
         // Copy the font so changing its size doesn't affect the original
@@ -63,12 +63,12 @@ bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT])
 void EquivBox_SetWord(int word)
 {
     // Hide the box when there is no such word
-    equiv_visible = word >= 0 && word < word_count[ANSWER_LANG];
+    equiv_visible = word >= 0 && word < word_count[lang_current];
     if (!equiv_visible)
         return;
 
     for (int i = 0; i < LANG_COUNT; ++i) {
-        if (i == ANSWER_LANG)
+        if (i == lang_current)
             continue;
         TTF_SetTextString(equiv_texts[i], word_target[i][word], 0);
     }
@@ -78,7 +78,7 @@ void EquivBox_SetScale(float scale)
 {
     equiv_scale = scale;
     for (int i = 0; i < LANG_COUNT; ++i) {
-        if (i == ANSWER_LANG) 
+        if (i == lang_current) 
             continue;
         TTF_SetFontSize(equiv_fonts[i], EQUIV_FONT_SIZE * scale);
     }
@@ -97,7 +97,7 @@ void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h)
     // Add up the line heights
     float total_h = 0.0f;
     for (int i = 0; i < LANG_COUNT; ++i) {
-        if (i == ANSWER_LANG)
+        if (i == lang_current)
             continue;
         int h = 0;
         TTF_GetTextSize(equiv_texts[i], NULL, &h);
@@ -120,7 +120,7 @@ void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h)
     float x = SDL_roundf(box.x + padding);
     float y = SDL_roundf(box.y + padding);
     for (int i = 0; i < LANG_COUNT; ++i) {
-        if (i == ANSWER_LANG)
+        if (i == lang_current)
             continue;
         int h = 0;
         TTF_GetTextSize(equiv_texts[i], NULL, &h);

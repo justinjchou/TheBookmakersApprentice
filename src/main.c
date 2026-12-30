@@ -27,8 +27,9 @@ const float FONT_SIZE = 48.0f;
 const float RECT_XSIZE = WIDTH / 3;
 const float RECT_YSIZE = HEIGHT / 8;
 
+// extern variable from editbox.h
+int lang_current = 0;
 static int word_current = 0;
-static int lang_current = 6;
 static Uint64 answered_at = 0;
 static float ui_scale = 1.0f;           // How much bigger the real window is than WIDTH X HEIGHT
 static int window_w = 0, window_h = 0;  // Real window size in pixels
@@ -253,7 +254,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     SDL_RenderClear(renderer);
 
     float padding = SDL_roundf(PADDING * ui_scale);
-    SDL_FRect border = {
+    SDL_FRect border_editbox = {
         edit->rect.x - padding,
         edit->rect.y - padding,
         edit->rect.w + padding * 2,
@@ -271,7 +272,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     EquivBox_Draw(renderer, window_w, window_h);
     // The box the player types in
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    SDL_RenderRect(renderer, &border);
+    SDL_RenderRect(renderer, &border_editbox);
     EditBox_Draw(edit);
 
     SDL_RenderPresent(renderer);
