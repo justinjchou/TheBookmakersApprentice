@@ -1,5 +1,4 @@
 #include <SDL3/SDL.h>
-#include <cjson/cJSON.h>
 #include "json_wordbank.h"
 
 const char *lang_codes[LANG_COUNT] = {
@@ -8,6 +7,7 @@ const char *lang_codes[LANG_COUNT] = {
 
 char word_target[LANG_COUNT][MAX_WORDS][128];
 int word_count[LANG_COUNT];
+char lang_names[LANG_COUNT][64];
 
 SDL_AppResult json_wordbank(void)
 {
@@ -46,11 +46,15 @@ SDL_AppResult json_wordbank(void)
     const cJSON *language;
     cJSON_ArrayForEach(language, languages) {
         const cJSON *code = cJSON_GetObjectItemCaseSensitive(language, "code");
+        const cJSON *name = cJSON_GetObjectItemCaseSensitive(language, "native_name");
         const cJSON *words = cJSON_GetObjectItemCaseSensitive(language, "words");
         if (!cJSON_IsString(code)) continue;
 
         for (int i = 0; i < LANG_COUNT; ++i) {
             if (SDL_strcmp(code->valuestring, lang_codes[i]) != 0) continue;
+
+            if (cJSON_IsString(name))
+                SDL_strlcpy(lang_names[i], name->valuestring, sizeof lang_names[i]);
 
             const cJSON *word;
             cJSON_ArrayForEach(word, words) {
@@ -60,6 +64,10 @@ SDL_AppResult json_wordbank(void)
             }
         }
     }
+
+    // Temporary check
+    for (int i = 0; i < LANG_COUNT; ++i)
+        SDL_Log("%s = %s", lang_codes[i], lang_names[i][0] ? lang_names[i] : "(missing)");
 
     cJSON_Delete(root);
     return SDL_APP_CONTINUE;

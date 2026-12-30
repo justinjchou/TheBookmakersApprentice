@@ -18,14 +18,16 @@ static float equiv_widest = 0.0f;   // Width in pixels of the widest word
 static float equiv_scale = 1.0f;    // Set by EquivBox_SetScale to match the window
 static bool equiv_visible = false;  // False once there are no words left
 
-bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT])
+bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT], int lang_current)
 {
     equiv_widest = 0.0f;
 
     for (int i = 0; i < LANG_COUNT; ++i) {
         // The answer never appears in the box, so it needs no font or text
+        /*
         if (i == lang_current)
             continue;
+        */
 
         // Copy the font so changing its size doesn't affect the original
         equiv_fonts[i] = TTF_CopyFont(fonts[i]);
@@ -56,11 +58,11 @@ bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT])
         }
     }
 
-    EquivBox_SetWord(0);
+    EquivBox_SetWord(0, lang_current);
     return true;
 }
 
-void EquivBox_SetWord(int word)
+void EquivBox_SetWord(int word, int lang_current)
 {
     // Hide the box when there is no such word
     equiv_visible = word >= 0 && word < word_count[lang_current];
@@ -68,23 +70,27 @@ void EquivBox_SetWord(int word)
         return;
 
     for (int i = 0; i < LANG_COUNT; ++i) {
+        /*
         if (i == lang_current)
             continue;
+        */
         TTF_SetTextString(equiv_texts[i], word_target[i][word], 0);
     }
 }
 
-void EquivBox_SetScale(float scale)
+void EquivBox_SetScale(float scale, int lang_current)
 {
     equiv_scale = scale;
     for (int i = 0; i < LANG_COUNT; ++i) {
+        /*
         if (i == lang_current) 
             continue;
+        */
         TTF_SetFontSize(equiv_fonts[i], EQUIV_FONT_SIZE * scale);
     }
 }
 
-void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h)
+void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h, int lang_current)
 {
     if (!equiv_visible)
         return;
@@ -97,8 +103,11 @@ void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h)
     // Add up the line heights
     float total_h = 0.0f;
     for (int i = 0; i < LANG_COUNT; ++i) {
+        /*
+         * Don't think we need to measure without the lang_current
         if (i == lang_current)
             continue;
+        */
         int h = 0;
         TTF_GetTextSize(equiv_texts[i], NULL, &h);
         total_h += h + gap;
@@ -119,10 +128,19 @@ void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h)
     // Whole-number positions keep the letters sharp
     float x = SDL_roundf(box.x + padding);
     float y = SDL_roundf(box.y + padding);
+    int h = 0;
+
+    // Render lang_current first
+    // Fuck around with the width and height of text after compilation
+    TTF_GetTextSize(equiv_texts[lang_current], NULL, &h);
+    TTF_DrawRendererText(equiv_texts[lang_current], x, y);
+    y += h + gap;
+
     for (int i = 0; i < LANG_COUNT; ++i) {
+        /*
         if (i == lang_current)
             continue;
-        int h = 0;
+        */
         TTF_GetTextSize(equiv_texts[i], NULL, &h);
         TTF_DrawRendererText(equiv_texts[i], x, y);
         y += h + gap;

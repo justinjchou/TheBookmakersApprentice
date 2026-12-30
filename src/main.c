@@ -27,8 +27,7 @@ const float FONT_SIZE = 48.0f;
 const float RECT_XSIZE = WIDTH / 3;
 const float RECT_YSIZE = HEIGHT / 8;
 
-// extern variable from editbox.h
-int lang_current = 0;
+int lang_current = 6;
 static int word_current = 0;
 static Uint64 answered_at = 0;
 static float ui_scale = 1.0f;           // How much bigger the real window is than WIDTH X HEIGHT
@@ -82,7 +81,7 @@ static void UpdateLayout(EditBox *edit)
     for (size_t i = 0; i < SDL_arraysize(all_fonts); ++i) {
         TTF_SetFontSize(all_fonts[i], FONT_SIZE * ui_scale);
     }
-    EquivBox_SetScale(ui_scale);
+    EquivBox_SetScale(ui_scale, lang_current);
 
     // Scale the edit box, and keep the layout centered if the window is a different shape
     float left = (window_w - WIDTH * ui_scale) / 2.0f;
@@ -109,7 +108,7 @@ static void CheckAnswer(EditBox *edit)
     for (int i = 0; i < LANG_COUNT; ++i) {
         TTF_SetTextString(prompts[i], done ? "" : word_target[i][word_current], 0);
     }
-    EquivBox_SetWord(word_current);
+    EquivBox_SetWord(word_current, lang_current);
     EditBox_Clear(edit);
 }
 
@@ -208,7 +207,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     for (int i = 0; i < LANG_COUNT; ++i) {
         fonts[i] = FontForCode(lang_codes[i]);
     }
-    if (!EquivBox_Init(engine, fonts)) {
+    if (!EquivBox_Init(engine, fonts, lang_current)) {
         return SDL_APP_FAILURE;
     }
 
@@ -269,7 +268,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
             SDL_roundf((window_h - answer_h) / 2.0f));
 
     // The same word in the other languages, bottom right
-    EquivBox_Draw(renderer, window_w, window_h);
+    EquivBox_Draw(renderer, window_w, window_h, lang_current);
     // The box the player types in
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderRect(renderer, &border_editbox);

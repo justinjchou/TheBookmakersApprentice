@@ -1,4 +1,6 @@
 #pragma once
+#include <SDL3/SDL.h>
+#include <SDL3_ttf/SDL_ttf.h>
 /* Define this if you want to test the surface text engine */
 #define TEST_SURFACE_ENGINE
 
