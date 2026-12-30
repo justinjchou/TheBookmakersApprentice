@@ -28,6 +28,7 @@ const float RECT_XSIZE = WIDTH / 3;
 const float RECT_YSIZE = HEIGHT / 8;
 
 static int word_current = 0;
+static int lang_current = 6;
 static Uint64 answered_at = 0;
 static float ui_scale = 1.0f;           // How much bigger the real window is than WIDTH X HEIGHT
 static int window_w = 0, window_h = 0;  // Real window size in pixels
@@ -95,15 +96,15 @@ static void UpdateLayout(EditBox *edit)
 static void CheckAnswer(EditBox *edit)
 {
     // No words left, or nothing typed yet
-    if (word_current >= word_count[ANSWER_LANG] || !edit->text->text)
+    if (word_current >= word_count[lang_current] || !edit->text->text)
         return;
-    if (SDL_strcmp(edit->text->text, word_target[ANSWER_LANG][word_current]) !=0)
+    if (SDL_strcmp(edit->text->text, word_target[lang_current][word_current]) !=0)
         return;
 
     ++word_current;
     answered_at = SDL_GetTicks();
 
-    bool done = word_current >= word_count[ANSWER_LANG];
+    bool done = word_current >= word_count[lang_current];
     for (int i = 0; i < LANG_COUNT; ++i) {
         TTF_SetTextString(prompts[i], done ? "" : word_target[i][word_current], 0);
     }
@@ -116,7 +117,7 @@ static bool IsLeftoverAnswer(const SDL_Event *event)
     return event->type == SDL_EVENT_TEXT_INPUT &&
         word_current > 0 &&
         SDL_GetTicks() - answered_at < 250 &&
-        SDL_strcmp(event->text.text, word_target[ANSWER_LANG][word_current - 1]) == 0;
+        SDL_strcmp(event->text.text, word_target[lang_current][word_current - 1]) == 0;
 }
 
 /* This function runs once at startup. */
@@ -261,8 +262,8 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 
     // The word to answer, in the middle of the window
     int answer_w = 0, answer_h = 0;
-    TTF_GetTextSize(prompts[ANSWER_LANG], &answer_w, &answer_h);
-    TTF_DrawRendererText(prompts[ANSWER_LANG],
+    TTF_GetTextSize(prompts[lang_current], &answer_w, &answer_h);
+    TTF_DrawRendererText(prompts[lang_current],
             SDL_roundf((window_w - answer_w) / 2.0f),
             SDL_roundf((window_h - answer_h) / 2.0f));
 
