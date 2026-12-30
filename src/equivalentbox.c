@@ -1,7 +1,7 @@
 /*
  * Copyright (C) 2026 Justin Chou <justinjchou@gmail.com>
  *
- * The equivalents box: shows the current word in every language
+ * The equivalents box: shows the current language's name and current word in every language
  * except the answer language.
 */
 #include "equivalentbox.h"
@@ -14,7 +14,8 @@
 // static means these can only be used in this file
 static TTF_Font *equiv_fonts[LANG_COUNT];
 static TTF_Text *equiv_texts[LANG_COUNT];
-static float equiv_widest = 0.0f;   // Width in pixels of the widest word
+static TTF_Text *equiv_names[LANG_COUNT];
+static float equiv_widest = 0.0f;   // Widest word OR name
 static float equiv_scale = 1.0f;    // Set by EquivBox_SetScale to match the window
 static bool equiv_visible = false;  // False once there are no words left
 
@@ -23,12 +24,6 @@ bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT], int lang
     equiv_widest = 0.0f;
 
     for (int i = 0; i < LANG_COUNT; ++i) {
-        // The answer never appears in the box, so it needs no font or text
-        /*
-        if (i == lang_current)
-            continue;
-        */
-
         // Copy the font so changing its size doesn't affect the original
         equiv_fonts[i] = TTF_CopyFont(fonts[i]);
         if (!equiv_fonts[i] || !TTF_SetFontSize(equiv_fonts[i], EQUIV_FONT_SIZE)) {
@@ -42,13 +37,22 @@ bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT], int lang
             SDL_Log("Couldn't create equivalent: %s", SDL_GetError());
             return false;
         }
-
+        equiv_names[i] = TTF_CreateText(engine, equiv_fonts[i], lang_names[i], 0);
+        if (!equiv_names[i]) {
+            SDL_Log("Couldn't create language name: %s", SDL_GetError());
+            return false;
+        }
         // Arabic is written right to left
         if (SDL_strcmp(lang_codes[i], "ar") == 0) {
             TTF_SetTextDirection(equiv_texts[i], TTF_DIRECTION_RTL);
             TTF_SetTextScript(equiv_texts[i], TTF_StringToTag("Arab"));
+            TTF_SetTextDirection(equiv_names[i], TTF_DIRECTION_RTL);
+            TTF_SetTextScript(equiv_names[i], TTF_StringToTag("Arab"));
         }
-
+        // Make the box wide enough for the name too
+        int name_w = 0;
+        if (TTF_GetStringSize(equiv_fonts[i], lang_names[i], 0, &name_w, NULL))
+            equiv_widest = SDL_max(equiv_widest, (float)name_w);
         // Measure every word, so the box can stay one width all game
         for (int j = 0; j < word_count[i]; ++j) {
             int w = 0;
@@ -78,7 +82,7 @@ void EquivBox_SetWord(int word, int lang_current)
     }
 }
 
-void EquivBox_SetScale(float scale, int lang_current)
+void EquivBox_SetScale(float scale)
 {
     equiv_scale = scale;
     for (int i = 0; i < LANG_COUNT; ++i) {
@@ -102,18 +106,14 @@ void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h, int l
 
     // Add up the line heights
     float total_h = 0.0f;
+    // No gap after last line
     for (int i = 0; i < LANG_COUNT; ++i) {
-        /*
-         * Don't think we need to measure without the lang_current
-        if (i == lang_current)
-            continue;
-        */
+        // The current language shows its name instead of its word
+        TTF_Text *text = (i == lang_current) ? equiv_names[i] : equiv_texts[i];
         int h = 0;
-        TTF_GetTextSize(equiv_texts[i], NULL, &h);
+        TTF_GetTextSize(text, NULL, &h);
         total_h += h + gap;
     }
-    // No gap after last line
-    total_h -= gap;
 
     // Work back from the bottom-right corner to find the top-left
     SDL_FRect box;
@@ -130,17 +130,15 @@ void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h, int l
     float y = SDL_roundf(box.y + padding);
     int h = 0;
 
-    // Render lang_current first
-    // Fuck around with the width and height of text after compilation
-    TTF_GetTextSize(equiv_texts[lang_current], NULL, &h);
-    TTF_DrawRendererText(equiv_texts[lang_current], x, y);
+    // Current language's name on top
+    TTF_GetTextSize(equiv_names[lang_current], NULL, &h);
+    TTF_DrawRendererText(equiv_names[lang_current], x, y);
     y += h + gap;
 
+    // Then the word in every other language
     for (int i = 0; i < LANG_COUNT; ++i) {
-        /*
         if (i == lang_current)
             continue;
-        */
         TTF_GetTextSize(equiv_texts[i], NULL, &h);
         TTF_DrawRendererText(equiv_texts[i], x, y);
         y += h + gap;
@@ -151,6 +149,8 @@ void EquivBox_Quit(void)
 {
     for (int i = 0; i < LANG_COUNT; ++i) {
         TTF_DestroyText(equiv_texts[i]);
+        TTF_DestroyText(equiv_names[i]);
+        equiv_names[i] = NULL;
         TTF_CloseFont(equiv_fonts[i]);
         equiv_texts[i] = NULL;
         equiv_fonts[i] = NULL;

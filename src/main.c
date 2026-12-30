@@ -81,7 +81,7 @@ static void UpdateLayout(EditBox *edit)
     for (size_t i = 0; i < SDL_arraysize(all_fonts); ++i) {
         TTF_SetFontSize(all_fonts[i], FONT_SIZE * ui_scale);
     }
-    EquivBox_SetScale(ui_scale, lang_current);
+    EquivBox_SetScale(ui_scale);
 
     // Scale the edit box, and keep the layout centered if the window is a different shape
     float left = (window_w - WIDTH * ui_scale) / 2.0f;

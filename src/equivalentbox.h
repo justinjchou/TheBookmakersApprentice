@@ -8,7 +8,7 @@ bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT], int lang
 // Shows the word
 void EquivBox_SetWord(int word, int lang_current);
 // Resizes the text and spacing. 1 is normal, 2 is double.
-void EquivBox_SetScale(float scale, int lang_current);
+void EquivBox_SetScale(float scale);
 // Draws the equivalent box
 void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h, int lang_current);
 // Frees everyting
