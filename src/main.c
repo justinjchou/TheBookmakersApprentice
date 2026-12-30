@@ -20,12 +20,12 @@ SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
 
 // Constants
-const int WIDTH = 1280;
-const int HEIGHT = 960;
+const float WIDTH = 1280.0f;
+const float HEIGHT = 960.0f;
 const float PADDING = 8;
 const float FONT_SIZE = 48.0f;
-const int RECT_XSIZE = WIDTH / 3;
-const int RECT_YSIZE = HEIGHT / 8;
+const float RECT_XSIZE = WIDTH / 3;
+const float RECT_YSIZE = HEIGHT / 8;
 
 static int word_current = 0;
 static Uint64 answered_at = 0;
@@ -295,9 +295,7 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
     TTF_DestroyRendererTextEngine(engine);
     //Destroy window
     SDL_DestroyRenderer( renderer );
-    renderer = nullptr;
     SDL_DestroyWindow( window );
-    window = nullptr;
     
     //Quit SDL subsystems
     TTF_Quit();
