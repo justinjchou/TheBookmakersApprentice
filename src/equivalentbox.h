@@ -4,7 +4,7 @@
 #include "json_wordbank.h"
 
 // Sets up the box and showws the first word. 
-bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT], int lang_current);
+bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT], TTF_Font *fonts_bold[LANG_COUNT], int lang_current);
 // Shows the word
 void EquivBox_SetWord(int word, int lang_current);
 // Resizes the text and spacing. 1 is normal, 2 is double.

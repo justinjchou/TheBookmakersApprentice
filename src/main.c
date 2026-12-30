@@ -49,6 +49,7 @@ static TTF_Font *open_font(const char *name)
     return f;
 }
 static TTF_Font *font, *font_ar, *font_zh_hans, *font_zh_hant, *font_ja, *font_ko;
+static TTF_Font *font_bold, *font_ar_bold, *font_zh_hans_bold, *font_zh_hant_bold, *font_ja_bold, *font_ko_bold;
 // Function. static means it can only be used here. TTF_FOnt * is the return type, a pointer to a font. FontForCode is the function's name. const char *code is the input
 static TTF_Font *FontForCode(const char *code)
 {
@@ -59,6 +60,17 @@ static TTF_Font *FontForCode(const char *code)
     if (SDL_strcmp(code, "ko") == 0) return font_ko;
     return font;
 }
+
+static TTF_Font *FontBoldForCode(const char *code)
+{
+    if (SDL_strcmp(code, "ar") == 0) return font_ar_bold;
+    if (SDL_strcmp(code, "zh-Hans") == 0) return font_zh_hans_bold;
+    if (SDL_strcmp(code, "zh-Hant") == 0) return font_zh_hant_bold;
+    if (SDL_strcmp(code, "ja") == 0) return font_ja_bold;
+    if (SDL_strcmp(code, "ko") == 0) return font_ko_bold;
+    return font_bold;
+}
+
 
 SDL_FRect rect = {
     WIDTH - RECT_XSIZE / 2 - (WIDTH / 2),
@@ -162,12 +174,25 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     font_ja      = open_font("NotoSansJP-Regular.ttf");
     font_ko      = open_font("NotoSansKR-Regular.ttf");
 
+    font_bold         = open_font("NotoSans-Bold.ttf");
+    font_ar_bold      = open_font("NotoSansArabic-Bold.ttf");
+    font_zh_hans_bold = open_font("NotoSansSC-Bold.ttf");
+    font_zh_hant_bold = open_font("NotoSansTC-Bold.ttf");
+    font_ja_bold      = open_font("NotoSansJP-Bold.ttf");
+    font_ko_bold      = open_font("NotoSansKR-Bold.ttf");
+
     if (!font || !font_ar || !font_zh_hans || !font_zh_hant || !font_ja || !font_ko) {
         SDL_Log("Couldn't open a font: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
 
+    if (!font_bold || !font_ar_bold || !font_zh_hans_bold || !font_zh_hant_bold || !font_ja_bold || !font_ko_bold) {
+        SDL_Log("Couldn't open a bold font: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+
     /* Fallbacks so the edit box can show what the player types */
+    // Technically don't need this, but it's already there so whatever.
     TTF_AddFallbackFont(font, font_ar);
     TTF_AddFallbackFont(font, font_ja);
     TTF_AddFallbackFont(font, font_zh_hans);
@@ -189,8 +214,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     }
 
     for (int i = 0; i < LANG_COUNT; ++i) {
-        prompts[i] = TTF_CreateText(engine, FontForCode(lang_codes[i]),
-                                    word_target[i][0], 0);
+        prompts[i] = TTF_CreateText(engine, FontForCode(lang_codes[i]), word_target[i][0], 0);
         if (!prompts[i]) {
             SDL_Log("Couldn't create prompt: %s", SDL_GetError());
             return SDL_APP_FAILURE;
@@ -204,10 +228,13 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 
     // Initialize the equivalents box, with the fonts in the same order as lang_codes
     TTF_Font *fonts[LANG_COUNT];
+    TTF_Font *fonts_bold[LANG_COUNT];
     for (int i = 0; i < LANG_COUNT; ++i) {
         fonts[i] = FontForCode(lang_codes[i]);
+        fonts_bold[i] = FontBoldForCode(lang_codes[i]);
     }
-    if (!EquivBox_Init(engine, fonts, lang_current)) {
+
+    if (!EquivBox_Init(engine, fonts, fonts_bold, lang_current)) {
         return SDL_APP_FAILURE;
     }
 
@@ -293,6 +320,12 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result)
     TTF_CloseFont(font_zh_hant);
     TTF_CloseFont(font_ja);
     TTF_CloseFont(font_ko);
+    TTF_CloseFont(font_bold);
+    TTF_CloseFont(font_ar_bold);
+    TTF_CloseFont(font_zh_hans_bold);
+    TTF_CloseFont(font_zh_hant_bold);
+    TTF_CloseFont(font_ja_bold);
+    TTF_CloseFont(font_ko_bold);
     TTF_DestroyRendererTextEngine(engine);
     //Destroy window
     SDL_DestroyRenderer( renderer );

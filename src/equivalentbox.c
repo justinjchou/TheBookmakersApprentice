@@ -13,21 +13,27 @@
 
 // static means these can only be used in this file
 static TTF_Font *equiv_fonts[LANG_COUNT];
+static TTF_Font *equiv_fonts_bold[LANG_COUNT];
 static TTF_Text *equiv_texts[LANG_COUNT];
 static TTF_Text *equiv_names[LANG_COUNT];
 static float equiv_widest = 0.0f;   // Widest word OR name
 static float equiv_scale = 1.0f;    // Set by EquivBox_SetScale to match the window
 static bool equiv_visible = false;  // False once there are no words left
 
-bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT], int lang_current)
+bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT], TTF_Font *fonts_bold[LANG_COUNT], int lang_current)
 {
     equiv_widest = 0.0f;
 
     for (int i = 0; i < LANG_COUNT; ++i) {
-        // Copy the font so changing its size doesn't affect the original
+        // Copy the fonts so changing their size doesn't affect the originals
         equiv_fonts[i] = TTF_CopyFont(fonts[i]);
         if (!equiv_fonts[i] || !TTF_SetFontSize(equiv_fonts[i], EQUIV_FONT_SIZE)) {
             SDL_Log("Couldn't create small font: %s", SDL_GetError());
+            return false;
+        }
+        equiv_fonts_bold[i] = TTF_CopyFont(fonts_bold[i]);
+        if (!equiv_fonts_bold[i] || !TTF_SetFontSize(equiv_fonts_bold[i], EQUIV_FONT_SIZE)) {
+            SDL_Log("Couldn't create bold font: %s", SDL_GetError());
             return false;
         }
 
@@ -37,11 +43,14 @@ bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT], int lang
             SDL_Log("Couldn't create equivalent: %s", SDL_GetError());
             return false;
         }
-        equiv_names[i] = TTF_CreateText(engine, equiv_fonts[i], lang_names[i], 0);
+
+        // The language's name, in bold
+        equiv_names[i] = TTF_CreateText(engine, equiv_fonts_bold[i], lang_names[i], 0);
         if (!equiv_names[i]) {
             SDL_Log("Couldn't create language name: %s", SDL_GetError());
             return false;
         }
+
         // Arabic is written right to left
         if (SDL_strcmp(lang_codes[i], "ar") == 0) {
             TTF_SetTextDirection(equiv_texts[i], TTF_DIRECTION_RTL);
@@ -49,16 +58,16 @@ bool EquivBox_Init(TTF_TextEngine *engine, TTF_Font *fonts[LANG_COUNT], int lang
             TTF_SetTextDirection(equiv_names[i], TTF_DIRECTION_RTL);
             TTF_SetTextScript(equiv_names[i], TTF_StringToTag("Arab"));
         }
-        // Make the box wide enough for the name too
+
+        // Make the box wide enough for the name and every word
         int name_w = 0;
-        if (TTF_GetStringSize(equiv_fonts[i], lang_names[i], 0, &name_w, NULL))
+        if (TTF_GetStringSize(equiv_fonts_bold[i], lang_names[i], 0, &name_w, NULL))
             equiv_widest = SDL_max(equiv_widest, (float)name_w);
-        // Measure every word, so the box can stay one width all game
+
         for (int j = 0; j < word_count[i]; ++j) {
             int w = 0;
-            if (TTF_GetStringSize(equiv_fonts[i], word_target[i][j], 0, &w, NULL)) {
+            if (TTF_GetStringSize(equiv_fonts[i], word_target[i][j], 0, &w, NULL))
                 equiv_widest = SDL_max(equiv_widest, (float)w);
-            }
         }
     }
 
@@ -86,11 +95,10 @@ void EquivBox_SetScale(float scale)
 {
     equiv_scale = scale;
     for (int i = 0; i < LANG_COUNT; ++i) {
-        /*
-        if (i == lang_current) 
-            continue;
-        */
         TTF_SetFontSize(equiv_fonts[i], EQUIV_FONT_SIZE * scale);
+    }
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        TTF_SetFontSize(equiv_fonts_bold[i], EQUIV_FONT_SIZE * scale);
     }
 }
 
@@ -106,7 +114,6 @@ void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h, int l
 
     // Add up the line heights
     float total_h = 0.0f;
-    // No gap after last line
     for (int i = 0; i < LANG_COUNT; ++i) {
         // The current language shows its name instead of its word
         TTF_Text *text = (i == lang_current) ? equiv_names[i] : equiv_texts[i];
@@ -114,6 +121,8 @@ void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h, int l
         TTF_GetTextSize(text, NULL, &h);
         total_h += h + gap;
     }
+// No gap after last line
+    total_h -= gap;
 
     // Work back from the bottom-right corner to find the top-left
     SDL_FRect box;
@@ -148,12 +157,15 @@ void EquivBox_Draw(SDL_Renderer *renderer, float window_w, float window_h, int l
 void EquivBox_Quit(void)
 {
     for (int i = 0; i < LANG_COUNT; ++i) {
+        // Texts first, because they use the fonts
         TTF_DestroyText(equiv_texts[i]);
         TTF_DestroyText(equiv_names[i]);
-        equiv_names[i] = NULL;
         TTF_CloseFont(equiv_fonts[i]);
+        TTF_CloseFont(equiv_fonts_bold[i]);
         equiv_texts[i] = NULL;
+        equiv_names[i] = NULL;
         equiv_fonts[i] = NULL;
+        equiv_fonts_bold[i] = NULL;
     }
     equiv_visible = false;
 }

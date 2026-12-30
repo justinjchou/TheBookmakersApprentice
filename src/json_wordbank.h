@@ -7,6 +7,7 @@
 #define MAX_WORDS 2000
 
 extern const char *lang_codes[LANG_COUNT];
+extern const char *lang_codes_bold[LANG_COUNT];
 extern char lang_names[LANG_COUNT][64];
 extern char word_target[LANG_COUNT][MAX_WORDS][128];
 extern int word_count[LANG_COUNT];

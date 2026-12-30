@@ -1,5 +1,3 @@
-#include <SDL3/SDL.h>
-#include <SDL3_ttf/SDL_ttf.h>
 #include "editbox.h"
 
 #define CURSOR_BLINK_INTERVAL_MS 500
